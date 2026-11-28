@@ -274,9 +274,8 @@ def responder(
 def derivar_a_tutor() -> SalidaTexto:
     """Pasa la conversación a un tutor de la academia.
 
-    De momento solo confirma al alumno. La petición se guardará en la tabla
-    `derivaciones` (migración 003), con motivo "alumno" y estado "pendiente", y
-    como evento `derivacion_tutor`; para eso falta saber qué alumno la pide
-    (inicio de sesión).
+    Solo redacta la confirmación. Con sesión, la ruta guarda además la petición en
+    `derivaciones` (migración 003), con motivo "alumno", y el evento
+    `derivacion_tutor` (`servicios/derivaciones.py`).
     """
     return SalidaTexto(texto="He avisado a tu tutor. Te responderá lo antes posible.")

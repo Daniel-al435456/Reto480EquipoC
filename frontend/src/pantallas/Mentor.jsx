@@ -73,8 +73,10 @@ export function Mentor({ navegar }) {
     anadirMensaje({
       autor: 'mentor',
       texto: respuesta.texto,
-      // Transparencia: se indica cuándo la respuesta la ha redactado la IA y no es una de respaldo.
+      // Transparencia: se indica cuándo la respuesta la ha redactado la IA y cuándo es una de respaldo
+      // (sin clave de IA, si la IA falla o sin conexión con el servidor), que es más sencilla.
       ia: respuesta.origen === 'api' && respuesta.redactadoPorIa === true,
+      respaldo: !(respuesta.origen === 'api' && respuesta.redactadoPorIa === true),
       // El mentor puede proponer abrir una lección: se muestra un botón para ir a ella.
       ...(respuesta.leccionId && respuesta.leccionTitulo
         ? { leccionId: respuesta.leccionId, leccionTitulo: respuesta.leccionTitulo }
@@ -148,8 +150,9 @@ export function Mentor({ navegar }) {
       )}
 
       <p className={comun.secundario}>
-        Respuestas basadas en el contenido del curso. Si lo necesitas, puedes hablar con un tutor de la
-        academia.{conectado === false && ' Sin conexión con el servidor, las respuestas son de ejemplo.'}
+        Respuestas basadas en el contenido del curso. El mentor usa IA y puede equivocarse: si algo no te
+        cuadra, revísalo en la lección o habla con un tutor de la academia.
+        {conectado === false && ' Sin conexión con el servidor, las respuestas son de ejemplo.'}
       </p>
 
       <ol className={estilos.conversacion} role="log" aria-label="Conversación con el mentor" aria-live="polite">
@@ -170,6 +173,11 @@ export function Mentor({ navegar }) {
                 m.texto
               )}
               {m.ia && tecleando !== m.id && <span className={estilos.marcaIA}>Redactado con IA</span>}
+              {m.respaldo && tecleando !== m.id && (
+                <span className={estilos.marcaIA}>
+                  Respuesta automática: la IA no está disponible ahora mismo, así que puede ser menos precisa.
+                </span>
+              )}
               {m.leccionId && estado.cursoId && tecleando !== m.id && (
                 <button
                   type="button"

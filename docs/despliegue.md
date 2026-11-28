@@ -119,6 +119,8 @@ Render y Netlify siguen desplegando desde `main`. Si alguien sube cambios direct
 
 - **Render se duerme.** En el plan gratuito, el backend se apaga tras 15 minutos sin peticiones y tarda alrededor de un minuto en volver. La app espera 8 segundos y, si no hay respuesta, sigue con sus datos de ejemplo. Unos minutos antes, abrir `https://NOMBRE.onrender.com/salud` y esperar a que responda.
 - **Supabase se pausa** si el proyecto tiene muy poca actividad durante una semana. Se reactiva desde el panel con **Resume project**, con los datos intactos.
+- **Cuentas creadas para la demo.** El progreso se guarda en el servidor desde las issues #60 y #62. El que se hizo antes con una cuenta (test, lecciones completadas) se queda solo en el móvil donde se hizo y no se sube nunca. Desde otro móvil, esa cuenta pide el test otra vez y no muestra esas lecciones como completadas. Para enseñar que el progreso se recupera en otro dispositivo, conviene crear las cuentas de la demo después de desplegar esas dos issues.
+- **Sin conexión, el progreso no se pierde.** Si el servidor no responde, el cambio se ve igual en el móvil, la app avisa de que no se ha podido guardar y lo reenvía al abrirla o al volver a ella. Mientras quede algo por enviar, lo que diga el servidor no sustituye lo del móvil. Lo único que no se reenvía son los eventos de aprendizaje: si fallan, se pierden.
 
 ## 8. Problemas frecuentes
 

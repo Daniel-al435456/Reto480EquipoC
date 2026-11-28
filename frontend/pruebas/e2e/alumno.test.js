@@ -22,19 +22,32 @@ after(async () => {
 });
 
 /**
- * Servidor de cuentas simulado (issue #57): responde como las rutas de cuenta del backend (#55), con las
- * cuentas en memoria. Guarda cada petición para comprobar qué envía la app.
+ * Datos del backend simulado. Dos móviles (contextos) que comparten estos datos ven el mismo servidor.
+ * Con `caido`, las rutas del progreso fallan como si no hubiera conexión.
  */
-async function servidorDeCuentas(contexto) {
-  const cuentas = new Map(); // email → { perfil, contrasena }
-  const tokens = new Map(); // token → email
+function datosDelServidor() {
+  return {
+    cuentas: new Map(), // email → { perfil, contrasena }
+    tokens: new Map(), // token → email
+    progreso: new Map(), // email → { actual, cursos: { [cursoId]: progreso }, sesiones: Map(id → sesión) }
+    siguienteToken: 1,
+    siguienteSesion: 1,
+    caido: false,
+  };
+}
+
+/**
+ * Backend simulado (issues #57 y #62): responde como las rutas de cuenta (#55) y de progreso (#60) del backend, con
+ * los datos en memoria. Guarda cada petición para comprobar qué envía la app.
+ */
+async function servidorDeCuentas(contexto, datos = datosDelServidor()) {
+  const { cuentas, tokens } = datos;
   const peticiones = [];
-  let siguiente = 1;
   const responder = (route, estado, json) =>
     estado === 204 ? route.fulfill({ status: 204 }) : route.fulfill({ status: estado, json });
   const error = (route, estado, codigo) => responder(route, estado, { error: codigo, mensaje: codigo });
   const abrirSesion = (email) => {
-    const token = `token-${siguiente++}`;
+    const token = `token-${datos.siguienteToken++}`;
     tokens.set(token, email);
     return { token, perfil: cuentas.get(email).perfil };
   };
@@ -100,13 +113,91 @@ async function servidorDeCuentas(contexto) {
     if (!cuenta || cuenta.contrasena !== cuerpo.contrasena) return error(route, 401, 'credenciales_incorrectas');
     return responder(route, 200, abrirSesion(cuerpo.email.toLowerCase()));
   });
-  return { cuentas, tokens, peticiones, crear };
+
+  // Progreso del alumno (#60), por alumno y por curso.
+  const progresoDe = (email) => {
+    if (!datos.progreso.has(email)) datos.progreso.set(email, { actual: null, cursos: {}, sesiones: new Map() });
+    return datos.progreso.get(email);
+  };
+  const delCurso = (progreso, cursoId) =>
+    (progreso.cursos[cursoId] ??= { testHecho: false, dominioTest: {}, dominio: {}, completadas: [] });
+  const progresoEn = (progreso, cursoId) => ({ cursoId, ...structuredClone(delCurso(progreso, cursoId)) });
+  const SIN_CURSO = { cursoId: null, testHecho: false, dominioTest: {}, dominio: {}, completadas: [] };
+  /** Registra la petición, comprueba la sesión y llama a `atender(progreso, cuerpo, partes de la ruta)`. */
+  const conAlumno = (route, atender) => {
+    const cuerpo = registrar(route);
+    if (datos.caido) return route.abort('failed');
+    const email = emailDe(route);
+    if (!email) return error(route, 401, 'sesion_no_valida');
+    const partes = new URL(route.request().url()).pathname.split('/').filter(Boolean);
+    return atender(progresoDe(email), cuerpo, partes);
+  };
+
+  await contexto.route('**/api/progreso', (route) =>
+    conAlumno(route, (progreso) =>
+      responder(route, 200, progreso.actual ? progresoEn(progreso, progreso.actual) : SIN_CURSO),
+    ),
+  );
+  await contexto.route('**/api/cursos/*/matricula', (route) =>
+    conAlumno(route, (progreso, _cuerpo, [, , cursoId]) => {
+      progreso.actual = cursoId;
+      return responder(route, 200, progresoEn(progreso, cursoId));
+    }),
+  );
+  await contexto.route('**/api/cursos/*/test/resultado', (route) =>
+    conAlumno(route, (progreso, cuerpo, [, , cursoId]) => {
+      const dominadas = Object.fromEntries(Object.entries(cuerpo.dominio).filter(([, domina]) => domina));
+      Object.assign(delCurso(progreso, cursoId), { testHecho: true, dominioTest: dominadas, dominio: { ...dominadas } });
+      progreso.actual = cursoId;
+      return responder(route, 200, progresoEn(progreso, cursoId));
+    }),
+  );
+  await contexto.route('**/api/cursos/*/dominio/*', (route) =>
+    conAlumno(route, (progreso, cuerpo, [, , cursoId, , leccionId]) => {
+      const curso = delCurso(progreso, cursoId);
+      if (cuerpo.estudiar) delete curso.dominio[leccionId];
+      else if (curso.dominioTest[leccionId]) curso.dominio[leccionId] = true;
+      return responder(route, 200, progresoEn(progreso, cursoId));
+    }),
+  );
+  await contexto.route('**/api/sesiones', (route) =>
+    conAlumno(route, (progreso, cuerpo) => {
+      for (const sesion of progreso.sesiones.values()) if (sesion.estado === 'en_curso') sesion.estado = 'abandonada';
+      const id = datos.siguienteSesion++;
+      progreso.sesiones.set(id, { cursoId: cuerpo.cursoId, estado: 'en_curso', lecciones: cuerpo.lecciones });
+      progreso.actual = cuerpo.cursoId;
+      return responder(route, 201, { id });
+    }),
+  );
+  await contexto.route('**/api/sesiones/*', (route) =>
+    conAlumno(route, (progreso, cuerpo, [, , id]) => {
+      const sesion = progreso.sesiones.get(Number(id));
+      if (!sesion) return error(route, 404, 'sesion_no_encontrada');
+      sesion.estado = cuerpo.estado;
+      return responder(route, 204);
+    }),
+  );
+  await contexto.route('**/api/sesiones/*/lecciones/*', (route) =>
+    conAlumno(route, (progreso, _cuerpo, [, , id, , leccionId]) => {
+      const sesion = progreso.sesiones.get(Number(id));
+      if (!sesion?.lecciones.includes(leccionId)) return error(route, 404, 'leccion_no_encontrada');
+      const { completadas } = delCurso(progreso, sesion.cursoId);
+      if (!completadas.includes(leccionId)) completadas.push(leccionId);
+      return responder(route, 204);
+    }),
+  );
+  await contexto.route('**/api/eventos', (route) => conAlumno(route, () => responder(route, 204)));
+
+  return { cuentas, tokens, peticiones, crear, datos };
 }
 
-/** Abre la app en un móvil nuevo, sin datos guardados, y recoge los errores de JavaScript. */
-async function abrir() {
+/**
+ * Abre la app en un móvil nuevo, sin datos guardados, y recoge los errores de JavaScript. Con `datos` usa el mismo
+ * backend simulado que otro móvil.
+ */
+async function abrir({ datos } = {}) {
   const contexto = await navegador.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
-  const servidorCuentas = await servidorDeCuentas(contexto);
+  const servidorCuentas = await servidorDeCuentas(contexto, datos);
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
@@ -163,6 +254,47 @@ async function completarAlta(pagina, { personalidad, tratamiento } = {}) {
   if (tratamiento) await pagina.getByRole('radio', { name: tratamiento, exact: true }).dispatchEvent('click');
   await boton(pagina, 'Empezar a aprender').click();
   await pagina.getByText('Elige un curso').waitFor();
+}
+
+/** Inicia sesión desde la bienvenida. */
+async function entrar(pagina, email, contrasena) {
+  // En un móvil donde aún no se ha entrado, la bienvenida ofrece "Ya tengo cuenta" en lugar de "Iniciar sesión".
+  await pagina.getByRole('button', { name: /^(Iniciar sesión|Ya tengo cuenta)$/ }).first().click();
+  await pagina.getByLabel('Correo electrónico').fill(email);
+  await pagina.getByLabel('Contraseña', { exact: true }).fill(contrasena);
+  await boton(pagina, 'Iniciar sesión').click();
+}
+
+async function cerrarSesion(pagina) {
+  await pagina.goto(servidor.url + '#/perfil');
+  await boton(pagina, 'Cerrar sesión').click();
+  await pagina.getByText('Aprende a tu ritmo.').waitFor();
+}
+
+/** Hace el test inicial del curso respondiendo «No lo sé» a todo. */
+async function hacerTest(pagina) {
+  await boton(pagina, 'Empezar el test').click();
+  for (let indice = 0; indice < cursos[0].testInicial.length; indice++) {
+    await pagina.getByLabel('No lo sé').check();
+    await boton(pagina, indice === cursos[0].testInicial.length - 1 ? 'Ver resultado' : 'Siguiente').click();
+  }
+  await pagina.getByRole('heading', { name: 'Tu punto de partida' }).waitFor();
+}
+
+/** Completa la primera lección del curso con «Solo las actividades», acertándolas todas. */
+async function completarPrimeraLeccion(pagina) {
+  const leccion = cursos[0].lecciones[0];
+  await pagina.goto(servidor.url + `#/curso/${cursos[0].id}/leccion/${leccion.id}`);
+  await pagina.getByRole('button', { name: /^Solo las actividades/ }).click();
+  for (const [indice, actividad] of leccion.actividades.entries()) {
+    assert.equal(actividad.tipo, 'vf');
+    // La opción es una etiqueta con aspecto de botón que tapa el input: se marca sin depender de eso.
+    await pagina.getByLabel(actividad.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await boton(pagina, indice === leccion.actividades.length - 1 ? 'Terminar' : 'Siguiente actividad').click();
+  }
+  await boton(pagina, 'Continuar').click();
+  await pagina.getByText('¡Sesión completada!').waitFor();
 }
 
 describe('alta del alumno', () => {
@@ -527,21 +659,6 @@ describe('cuenta en el servidor', () => {
     alias: 'Zorro7',
   };
 
-  /** Inicia sesión desde la bienvenida. */
-  async function entrar(pagina, email, contrasena) {
-    // En un móvil donde aún no se ha entrado, la bienvenida ofrece "Ya tengo cuenta" en lugar de "Iniciar sesión".
-    await pagina.getByRole('button', { name: /^(Iniciar sesión|Ya tengo cuenta)$/ }).first().click();
-    await pagina.getByLabel('Correo electrónico').fill(email);
-    await pagina.getByLabel('Contraseña', { exact: true }).fill(contrasena);
-    await boton(pagina, 'Iniciar sesión').click();
-  }
-
-  async function cerrarSesion(pagina) {
-    await pagina.goto(servidor.url + '#/perfil');
-    await boton(pagina, 'Cerrar sesión').click();
-    await pagina.getByText('Aprende a tu ritmo.').waitFor();
-  }
-
   it('el alta envía al terminar todos los datos, y la contraseña no se guarda en el móvil', async () => {
     const { contexto, pagina, errores, servidorCuentas } = await abrir();
     await completarAlta(pagina, { personalidad: 'Gracioso' });
@@ -763,3 +880,94 @@ describe('cuenta en el servidor', () => {
   });
 });
 
+describe('progreso en el servidor', () => {
+  const curso = cursos[0].id;
+  const leccion = cursos[0].lecciones[0].id;
+  const enviadas = (servidorCuentas, metodo, ruta) =>
+    servidorCuentas.peticiones.filter((p) => p.metodo === metodo && p.ruta === ruta);
+
+  it('el test y una lección completada se guardan en el servidor, con la sesión del alumno', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    await completarAlta(pagina);
+    await pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await hacerTest(pagina);
+    await completarPrimeraLeccion(pagina);
+    await esperarCondicion(() => enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1').length === 1);
+
+    assert.equal(enviadas(servidorCuentas, 'PUT', `/api/cursos/${curso}/matricula`).length, 1);
+    assert.deepEqual(enviadas(servidorCuentas, 'PUT', `/api/cursos/${curso}/test/resultado`)[0].cuerpo, { dominio: {} });
+    assert.deepEqual(enviadas(servidorCuentas, 'POST', '/api/sesiones')[0].cuerpo, {
+      cursoId: curso,
+      minutos: 10,
+      audio: true,
+      lecciones: [leccion],
+    });
+    assert.equal(enviadas(servidorCuentas, 'PUT', `/api/sesiones/1/lecciones/${leccion}`).length, 1);
+    assert.deepEqual(enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1')[0].cuerpo, { estado: 'completada' });
+    // Todas llevan la sesión del alumno.
+    const deProgreso = servidorCuentas.peticiones.filter((p) => /^\/api\/(progreso|sesiones|eventos|cursos\/[^/]+\/(matricula|test\/resultado))/.test(p.ruta));
+    for (const peticion of deProgreso) assert.match(peticion.cabeceras.authorization ?? '', /^Bearer token-/, peticion.ruta);
+
+    // Solo eventos de aprendizaje, con la actividad como preguntaId.
+    const eventos = enviadas(servidorCuentas, 'POST', '/api/eventos').map((p) => p.cuerpo);
+    const tipos = eventos.map((evento) => evento.tipo);
+    assert.ok(tipos.includes('leccion_completada'), tipos.join());
+    const respuesta = eventos.find((evento) => evento.tipo === 'actividad_respondida');
+    assert.equal(respuesta.leccionId, leccion);
+    assert.equal(respuesta.preguntaId, cursos[0].lecciones[0].actividades[0].id);
+    for (const tipo of ['cuenta_creada', 'alta_completada', 'fecha_nacimiento_indicada', 'perfil_guardado']) {
+      assert.ok(!tipos.includes(tipo), tipo);
+    }
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('al entrar desde otro móvil recupera el curso, el test y las lecciones completadas', async () => {
+    const movil = await abrir();
+    await completarAlta(movil.pagina);
+    await movil.pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await hacerTest(movil.pagina);
+    await completarPrimeraLeccion(movil.pagina);
+    await esperarCondicion(() => enviadas(movil.servidorCuentas, 'PATCH', '/api/sesiones/1').length === 1);
+
+    const otro = await abrir({ datos: movil.servidorCuentas.datos });
+    await entrar(otro.pagina, 'lucia@acme.es', 'clave1234');
+    await otro.pagina.waitForFunction(
+      ([cursoId, leccionId]) => {
+        const estado = JSON.parse(localStorage.getItem('reto480-estado-v5') ?? '{}');
+        return estado.cursoId === cursoId && estado.testHecho === true && estado.completadas?.includes(leccionId);
+      },
+      [curso, leccion],
+    );
+    // Entrar en la cuenta no es un evento de aprendizaje: no se envía.
+    const tipos = enviadas(otro.servidorCuentas, 'POST', '/api/eventos').map((p) => p.cuerpo.tipo);
+    assert.ok(!tipos.includes('acceso_iniciado') && !tipos.includes('sesion_iniciada'), tipos.join());
+    assert.deepEqual(otro.errores, []);
+    await movil.contexto.close();
+    await otro.contexto.close();
+  });
+
+  it('si el servidor no guarda el progreso, avisa, deja seguir y lo envía al volver a abrir la app', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    await completarAlta(pagina);
+    servidorCuentas.datos.caido = true;
+    await pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await pagina.getByText(/Tu progreso está guardado en este móvil/).waitFor();
+    await hacerTest(pagina);
+    assert.match(await estadoGuardado(pagina), /"testHecho":true/);
+
+    servidorCuentas.datos.caido = false;
+    await pagina.reload();
+    const enElServidor = () => servidorCuentas.datos.progreso.get('lucia@acme.es');
+    await esperarCondicion(() => enElServidor()?.cursos[curso]?.testHecho === true);
+    assert.equal(enElServidor().actual, curso);
+    // Primero la matrícula y después el test, como se hicieron.
+    const reenviadas = servidorCuentas.peticiones.filter((p) => p.metodo === 'PUT').map((p) => p.ruta);
+    assert.deepEqual(reenviadas.slice(-2), [`/api/cursos/${curso}/matricula`, `/api/cursos/${curso}/test/resultado`]);
+    // El móvil sigue con el test hecho y ya no le queda nada por enviar.
+    await pagina.waitForFunction(() => JSON.parse(localStorage.getItem('reto480-estado-v5')).pendientes.length === 0);
+    assert.match(await estadoGuardado(pagina), /"testHecho":true/);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});

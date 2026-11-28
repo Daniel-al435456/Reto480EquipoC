@@ -38,7 +38,8 @@ export function Entrar({ navegar }) {
         setEnviando(false);
         return;
       }
-      registrarEvento('sesion_iniciada');
+      // Entrar en la cuenta no es una sesión de estudio: se queda en el móvil (api/progreso.js).
+      registrarEvento('acceso_iniciado');
       navegar('/');
       return;
     }
@@ -52,7 +53,8 @@ export function Entrar({ navegar }) {
       return;
     }
     iniciarSesion();
-    registrarEvento('sesion_iniciada');
+    // Entrar en la cuenta no es una sesión de estudio: se queda en el móvil (api/progreso.js).
+    registrarEvento('acceso_iniciado');
     navegar('/');
   };
 

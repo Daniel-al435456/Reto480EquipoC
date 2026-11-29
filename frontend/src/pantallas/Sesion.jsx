@@ -48,14 +48,14 @@ export function Sesion({ cursoId, paso: pasoTexto, navegar }) {
       navegar(`/curso/${cursoId}/sesion/${indice + 1}`);
     } else {
       registrarEvento('sesion_completada', { cursoId });
-      terminarSesion();
+      terminarSesion('completada');
       navegar(`/curso/${cursoId}/sesion/fin`);
     }
   };
 
   const salir = () => {
     registrarEvento('sesion_abandonada', { cursoId, paso: indice });
-    terminarSesion();
+    terminarSesion('abandonada');
     navegar(`/curso/${cursoId}/hoy`);
   };
 

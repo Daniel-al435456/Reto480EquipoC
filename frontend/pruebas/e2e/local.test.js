@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { chromium, devices } from 'playwright';
+import { cursos } from '../../src/api/datos.js';
 
 process.env.DIST = fileURLToPath(new URL('../../dist-local/', import.meta.url));
 const { arrancarServidor } = await import('./servidor.js');
@@ -65,6 +66,53 @@ describe('modo local, sin backend', () => {
     await pagina.getByText('Aprende a tu ritmo.').waitFor();
 
     assert.deepEqual(peticiones.filter((ruta) => /\/api\/(cuenta|sesion)/.test(ruta)), []);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('el test y las lecciones se guardan solo en el móvil, sin llamar al servidor', async () => {
+    const contexto = await navegador.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+    const peticiones = [];
+    contexto.on('request', (r) => r.url().includes('/api/') && peticiones.push(new URL(r.url()).pathname));
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    await pagina.goto(servidor.url);
+
+    await boton(pagina, 'Crear cuenta').click();
+    await pagina.getByLabel('Empresa').fill('Acme Formación');
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Lucía');
+    await pagina.getByLabel('Apellidos').fill('García Pérez');
+    await pagina.getByLabel('Correo electrónico').fill('lucia@acme.es');
+    await pagina.getByLabel('Contraseña', { exact: true }).fill('clave1234');
+    await pagina.getByLabel(/política de privacidad/).check();
+    await boton(pagina, 'Crear cuenta').last().click();
+    await pagina.getByLabel('Fecha de nacimiento').fill('1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByRole('button', { name: /Python desde cero/ }).click();
+
+    await boton(pagina, 'Empezar el test').click();
+    for (let indice = 0; indice < cursos[0].testInicial.length; indice++) {
+      await pagina.getByLabel('No lo sé').check();
+      await boton(pagina, indice === cursos[0].testInicial.length - 1 ? 'Ver resultado' : 'Siguiente').click();
+    }
+    const leccion = cursos[0].lecciones[0];
+    await pagina.goto(servidor.url + `#/curso/${cursos[0].id}/leccion/${leccion.id}`);
+    await pagina.getByRole('button', { name: /^Solo las actividades/ }).click();
+    for (const [indice, actividad] of leccion.actividades.entries()) {
+      // La opción es una etiqueta con aspecto de botón que tapa el input: se marca sin depender de eso.
+      await pagina.getByLabel(actividad.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+      await boton(pagina, 'Comprobar').click();
+      await boton(pagina, indice === leccion.actividades.length - 1 ? 'Terminar' : 'Siguiente actividad').click();
+    }
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByText('¡Sesión completada!').waitFor();
+
+    const guardado = await pagina.evaluate(() => localStorage.getItem('reto480-estado-v5'));
+    assert.match(guardado, new RegExp(`"completadas":\\["${leccion.id}"\\]`));
+    assert.deepEqual(peticiones, []);
     assert.deepEqual(errores, []);
     await contexto.close();
   });

@@ -186,7 +186,15 @@ Se aplican con atributos en `<html>` (`data-tema`, `data-texto`, `data-contraste
   - El service worker no guarda en caché las respuestas de la API (`public/sw.js`).
   - Sin backend, la cuenta se guarda en el navegador como antes (con un resumen SHA-256 de la contraseña).
   - Pendiente: con dos pestañas abiertas, cerrar sesión en una no la cierra en la otra; y si el alumno sale de la pantalla de entrar con la petición en curso, la respuesta inicia la sesión igualmente.
-- **Progreso.** El curso, el test, las lecciones completadas, la sesión, la conversación con el mentor y los eventos siguen en el navegador hasta que estén en el servidor (ramas 3 y 4). Al cerrar sesión se guardan por cuenta, en `reto480-progreso-v5:<resumen del correo>` (el correo no queda en claro), con la fecha de creación de la cuenta: al volver a entrar, cada cuenta recupera el suyo, y nunca el de otra cuenta con el mismo correo. Los mensajes del mentor de más de 90 días no se recuperan (SPEC §6). Eliminar la cuenta borra su progreso. Los ajustes de visualización son del dispositivo y no se guardan en el servidor. Al arrancar se borran las claves de versiones anteriores (`reto480-estado-v3` y `-v4`).
+- **Progreso en el servidor (issue #62).** Con sesión, el curso, el resultado del test, el dominio, las sesiones de estudio y las lecciones completadas se guardan también en el servidor (rutas de la tabla de abajo; reglas en `src/api/progreso.js` y envíos en `src/hooks/progresoServidor.js`).
+  - Cada cambio se aplica en el móvil al momento y se añade a una lista de pendientes (`pendientes` en el estado), que se envía en orden. Si no hay conexión, la app avisa y la reenvía al abrirla, al volver a ella o con el siguiente cambio. Si el servidor rechaza un cambio, se descarta.
+  - Al entrar y al abrir la app se trae el progreso del servidor. Si en el servidor el test está hecho, mandan su test y su dominio; las lecciones completadas se suman. Mientras queden cambios por enviar, lo del servidor no sustituye lo del móvil. Si en el servidor el alumno está en otro curso, la app pasa a ese curso y descarta la sesión a medio hacer.
+  - El progreso de antes de guardarse en el servidor se queda solo en el móvil donde se hizo ([docs/despliegue.md](../docs/despliegue.md#7-antes-de-una-demo)).
+  - Solo se envían los eventos de aprendizaje, sin texto libre (`eventoParaServidor`). Los de la cuenta no; entrar en la cuenta se registra como `acceso_iniciado`, distinto del inicio de una sesión de estudio (`sesion_iniciada`). La derivación a un tutor tampoco: la registra el backend. Un evento que falla no se reenvía.
+  - Una sesión a medio hacer no se recupera desde otro móvil.
+  - Al cerrar sesión, lo que quede por enviar se guarda con el progreso de esa cuenta en el móvil y se envía cuando vuelva a entrar desde aquí. Si entretanto ha cambiado lo mismo en otro móvil (por ejemplo, ha repetido el test), gana lo que se envíe después.
+  - Pendiente: con dos pestañas abiertas, las dos envían los mismos cambios pendientes (en el servidor se crearían dos sesiones iguales).
+- **Progreso en el móvil.** La conversación con el mentor, la sesión a medio hacer, los eventos y los cambios pendientes solo están en el navegador; sin backend, también el resto del progreso. Al cerrar sesión se guardan por cuenta, en `reto480-progreso-v5:<resumen del correo>` (el correo no queda en claro), con la fecha de creación de la cuenta: al volver a entrar, cada cuenta recupera el suyo, y nunca el de otra cuenta con el mismo correo. Los mensajes del mentor de más de 90 días no se recuperan (SPEC §6). Eliminar la cuenta borra su progreso. Los ajustes de visualización son del dispositivo y no se guardan en el servidor. Al arrancar se borran las claves de versiones anteriores (`reto480-estado-v3` y `-v4`).
 
 **Conectar el backend.** Con el backend en marcha (`backend/README.md`), crear el fichero `frontend/.env.local`, que no se sube al repositorio, con:
 
@@ -217,8 +225,16 @@ Al arrancar, la app comprueba una vez si el backend responde en `/salud` (3 segu
 | `actualizarPerfilServidor` | `PATCH /api/cuenta` | Alguno de `{ nombre, apellidos, puesto, alias, anonimo, mentorIA, personalidadMentor, tratamiento }` | `perfil` |
 | `cambiarContrasenaServidor` | `PUT /api/cuenta/contrasena` | `{ actual, nueva }` | 204 |
 | `eliminarCuentaServidor` | `DELETE /api/cuenta` | `{ contrasena }` | 204 |
+| `obtenerProgresoServidor` | `GET /api/progreso` | | `progreso` del curso actual (al entrar, al abrir la app y al volver a ella) |
+| `enviarProgresoServidor` | `PUT /api/cursos/{id}/matricula` | | `progreso` de ese curso (al elegir un curso) |
+| `enviarProgresoServidor` | `PUT /api/cursos/{id}/test/resultado` | `{ dominio }` | `progreso` |
+| `enviarProgresoServidor` | `PUT /api/cursos/{id}/dominio/{leccionId}` | `{ estudiar }` | `progreso` |
+| `enviarProgresoServidor` | `POST /api/sesiones` | `{ cursoId, minutos, audio, lecciones }` | `{ id }` |
+| `enviarProgresoServidor` | `PUT /api/sesiones/{id}/lecciones/{leccionId}` | | 204 |
+| `enviarProgresoServidor` | `PATCH /api/sesiones/{id}` | `{ estado }` (`completada` o `abandonada`) | 204 |
+| `enviarProgresoServidor` | `POST /api/eventos` | `{ tipo, leccionId?, preguntaId?, valor?, detalles }` | 204 |
 
-`perfil` es `{ empresa, nombre, apellidos, email, puesto, fechaNacimiento, consentimientoFamiliaEn, creadoEn, alias, anonimo, mentorIA, personalidadMentor, tratamiento }`. Las funciones de cuenta no tienen respuesta simulada: si el servidor no responde o devuelve un error, lanzan un `ErrorCuenta` con el código del backend (`email_registrado`, `credenciales_incorrectas`, `sesion_no_valida`...) o `sin_conexion`, y `mensajeDeError` (`src/api/sesion.js`) da el texto para el alumno.
+`perfil` es `{ empresa, nombre, apellidos, email, puesto, fechaNacimiento, consentimientoFamiliaEn, creadoEn, alias, anonimo, mentorIA, personalidadMentor, tratamiento }`. `progreso` es `{ cursoId, testHecho, dominioTest, dominio, completadas }`. Las funciones de cuenta no tienen respuesta simulada: si el servidor no responde o devuelve un error, lanzan un `ErrorCuenta` con el código del backend (`email_registrado`, `credenciales_incorrectas`, `sesion_no_valida`...) o `sin_conexion`, y `mensajeDeError` (`src/api/sesion.js`) da el texto para el alumno.
 
 La IA está en el backend ([propuesta P1](../propuestas/README.md#p1-agentes-de-ia)): Claude prepara el contenido una vez por vídeo y Groq redacta el diagnóstico y responde como mentor. Las claves de la IA nunca llegan al frontend.
 

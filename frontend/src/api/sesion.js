@@ -7,7 +7,8 @@
 export const CAMPOS_PERFIL = ['nombre', 'apellidos', 'puesto', 'alias', 'anonimo', 'mentorIA', 'personalidadMentor', 'tratamiento'];
 
 /**
- * Progreso del alumno: lo que se guarda por cuenta en este móvil hasta que esté en el servidor (ramas 3 y 4).
+ * Progreso del alumno: lo que se guarda por cuenta en este móvil. Con sesión, el progreso también está en el servidor
+ * (issue #62), y lo del móvil sirve mientras no hay conexión y para lo que el servidor no guarda.
  * No incluye la cuenta, la sesión ni los ajustes de visualización, que son del dispositivo.
  */
 export const CAMPOS_PROGRESO = [
@@ -22,6 +23,9 @@ export const CAMPOS_PROGRESO = [
   'mentorNoLeido',
   'contextoMentor',
   'eventos',
+  // Lo que aún no se ha enviado al servidor (issue #62): se envía al volver a entrar con esa cuenta.
+  'pendientes',
+  'idsSesion',
 ];
 
 /** Cuerpo de POST /api/cuenta: los datos de los cuatro pasos del alta. Nunca el resumen local de la contraseña. */

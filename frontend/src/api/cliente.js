@@ -265,9 +265,10 @@ function normalizar(texto) {
 }
 
 /*
- * Cuenta del alumno en el servidor (issue #57). A diferencia del resto, no tiene respuesta simulada: la cuenta
- * solo existe en el servidor. Sin backend configurado (usaBackend), las pantallas siguen en modo local y no llaman
- * a estas funciones. Si el servidor no responde, lanzan un ErrorCuenta con código "sin_conexion".
+ * Cuenta del alumno en el servidor (issue #57); el progreso (#62) usa las mismas llamadas. A diferencia del resto, no
+ * tiene respuesta simulada: la cuenta solo existe en el servidor. Sin backend configurado (usaBackend), las pantallas
+ * siguen en modo local y no llaman a estas funciones. Si el servidor no responde, lanzan un ErrorCuenta con código
+ * "sin_conexion".
  */
 
 /**
@@ -328,3 +329,14 @@ export const cambiarContrasenaServidor = (actual, nueva) =>
 
 /** Elimina la cuenta y todos sus datos. Pide la contraseña. */
 export const eliminarCuentaServidor = (contrasena) => llamarCuenta('/api/cuenta', 'DELETE', { contrasena });
+
+/*
+ * Progreso del alumno en el servidor (issue #62). Como la cuenta, sin respuesta simulada: con sesión, el progreso se
+ * guarda en el servidor; sin ella, solo en el móvil. Las peticiones las prepara api/progreso.js.
+ */
+
+/** Curso actual y su progreso: { cursoId, testHecho, dominioTest, dominio, completadas }. */
+export const obtenerProgresoServidor = () => llamarCuenta('/api/progreso', 'GET');
+
+/** Envía una petición del progreso ({ metodo, ruta, cuerpo? }, de api/progreso.js). */
+export const enviarProgresoServidor = ({ metodo, ruta, cuerpo }) => llamarCuenta(ruta, metodo, cuerpo);

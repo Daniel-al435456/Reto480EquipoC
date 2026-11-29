@@ -1,5 +1,6 @@
 /*
- * Progreso de cada cuenta en este móvil (issue #57), hasta que esté en el servidor (ramas 3 y 4).
+ * Progreso de cada cuenta en este móvil (issue #57). Con sesión, el progreso también está en el servidor (issue #62); aquí
+ * queda lo que solo vive en el móvil (la conversación con el mentor, la sesión a medio hacer, los cambios sin enviar).
  * Al cambiar de cuenta, se guarda el progreso de la anterior y se recupera el de la nueva si ya había entrado aquí
  * (api/sesion.js decide qué se guarda y qué se recupera). Sin almacenamiento (modo privado), no se guarda nada y cada
  * cuenta empieza de cero.

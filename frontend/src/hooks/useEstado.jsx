@@ -3,6 +3,8 @@ import { ponerTokenSesion } from '../api/cliente.js';
 import { cambiosPermitidos } from '../api/cuenta.js';
 import { borrarClavesAntiguas } from '../api/progresoLocal.js';
 import { mensajeDeError } from '../api/sesion.js';
+import { conPendiente } from '../api/progreso.js';
+import { accionesDeEstudio, accionesDeProgreso, nuevoId } from './progresoServidor.js';
 import { accionesDeSesion } from './sesionServidor.js';
 import { esMenor } from '../api/edad.js';
 import { PERSONALIDAD_INICIAL, TRATAMIENTO_INICIAL } from '../api/mentor.js';
@@ -16,8 +18,9 @@ export { esMenor };
  * Se guarda en el almacenamiento local para no perder el progreso al cerrar la app.
  *
  * Con backend (issue #57), la cuenta vive en el servidor: aquí se guarda el token de la sesión y los cambios del perfil
- * se envían solos. El progreso sigue en el móvil hasta las ramas 3 y 4, guardado por cuenta: al cambiar de cuenta,
- * cada una recupera el suyo. Sin backend, la cuenta solo existe en el móvil, como antes.
+ * se envían solos. El progreso (issue #62) se aplica en el móvil y se envía al servidor desde la lista de pendientes
+ * (hooks/progresoServidor.js); al entrar y al abrir la app se trae el del servidor. En el móvil se sigue guardando por
+ * cuenta, con la conversación del mentor y la sesión a medio hacer. Sin backend, todo vive solo en el móvil, como antes.
  * Si cambia la forma del estado guardado, se sube la versión de la clave aquí y en index.html.
  */
 
@@ -88,6 +91,10 @@ const estadoInicial = {
   cuentaConocida: false,
   /** Aviso que se muestra en cualquier pantalla, por ejemplo si un cambio del perfil no se ha podido guardar. */
   avisoGlobal: '',
+  /** Cambios del progreso por enviar al servidor, en orden (hooks/progresoServidor.js). */
+  pendientes: [],
+  /** Id en el servidor de cada sesión de estudio del móvil (sesion.idLocal), mientras haga falta. */
+  idsSesion: {},
 };
 
 function cargar() {
@@ -124,23 +131,47 @@ export function EstadoProvider({ children }) {
     }
   }, [estado]);
 
-  const registrarEvento = useCallback((tipo, datos = {}) => {
-    setEstado((e) => ({
-      ...e,
-      eventos: [...e.eventos, { tipo, ...datos, fecha: new Date().toISOString() }].slice(-200),
-    }));
-  }, []);
-
-  // Acciones de la sesión con el servidor (hooks/sesionServidor.js). No dependen de cada cambio del estado.
+  // Acciones de la sesión y del progreso con el servidor (hooks/sesionServidor.js y hooks/progresoServidor.js). No
+  // dependen de cada cambio del estado.
   const sesionServidor = useMemo(() => accionesDeSesion({ estadoActual, setEstado, inicial: estadoInicial }), []);
+  const progresoServidor = useMemo(
+    () => accionesDeProgreso({ estadoActual, setEstado, caducarSesion: sesionServidor.caducarSesion }),
+    [sesionServidor],
+  );
 
-  // Comprueba la sesión al abrir la app y al volver a ella: si ha caducado, pide entrar de nuevo.
+  const registrarEvento = useCallback(
+    (tipo, datos = {}) => {
+      setEstado((e) => ({
+        ...e,
+        eventos: [...e.eventos, { tipo, ...datos, fecha: new Date().toISOString() }].slice(-200),
+      }));
+      progresoServidor.enviarEvento(tipo, datos);
+    },
+    [progresoServidor],
+  );
+
+  // Comprueba la sesión al abrir la app y al volver a ella: si ha caducado, pide entrar de nuevo. Al volver, además,
+  // envía el progreso pendiente y trae el del servidor.
   useEffect(() => {
     sesionServidor.comprobarSesion();
-    const alVolver = () => document.visibilityState === 'visible' && sesionServidor.comprobarSesion();
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible') return;
+      sesionServidor.comprobarSesion();
+      progresoServidor.sincronizar();
+    };
     document.addEventListener('visibilitychange', alVolver);
     return () => document.removeEventListener('visibilitychange', alVolver);
-  }, [sesionServidor]);
+  }, [sesionServidor, progresoServidor]);
+
+  // Al abrir la app y al entrar en una cuenta: envía lo pendiente y trae el progreso del servidor.
+  useEffect(() => {
+    if (estado.token) progresoServidor.sincronizar();
+  }, [estado.token, progresoServidor]);
+
+  // Cada cambio nuevo del progreso se envía enseguida, detrás de los que ya estuvieran pendientes.
+  useEffect(() => {
+    if (estado.token && estado.pendientes.length > 0) progresoServidor.enviarPendientes();
+  }, [estado.token, estado.pendientes, progresoServidor]);
 
   /** Un cambio del perfil que el servidor no ha guardado: el móvil sigue como estaba y se avisa. */
   const avisarFallo = useCallback((error) => {
@@ -178,46 +209,40 @@ export function EstadoProvider({ children }) {
       caducarSesion: sesionServidor.caducarSesion,
       quitarAvisoSesion: () => setEstado((e) => (e.avisoSesion ? { ...e, avisoSesion: '' } : e)),
       quitarAvisoGlobal: () => setEstado((e) => (e.avisoGlobal ? { ...e, avisoGlobal: '' } : e)),
+      // Con sesión, el servidor devuelve el progreso que ya tuviera en ese curso (hooks/progresoServidor.js).
       seleccionarCurso: (cursoId) =>
         setEstado((e) =>
           e.cursoId === cursoId
             ? e
-            : {
-                ...estadoInicial,
-                cuenta: e.cuenta,
-                token: e.token,
-                cuentaConocida: e.cuentaConocida,
-                sesionIniciada: e.sesionIniciada,
-                altaCompleta: e.altaCompleta,
-                mentorIA: e.mentorIA,
-                personalidadMentor: e.personalidadMentor,
-                tratamiento: e.tratamiento,
-                ajustes: e.ajustes,
-                fechaNacimiento: e.fechaNacimiento,
-                consentimientoFamilia: e.consentimientoFamilia,
-                alias: e.alias,
-                anonimo: e.anonimo,
-                modo: e.modo,
-                cursoId,
-                mensajesMentor: e.mensajesMentor,
-              },
+            : conPendiente(
+                {
+                  ...estadoInicial,
+                  cuenta: e.cuenta,
+                  token: e.token,
+                  cuentaConocida: e.cuentaConocida,
+                  sesionIniciada: e.sesionIniciada,
+                  altaCompleta: e.altaCompleta,
+                  mentorIA: e.mentorIA,
+                  personalidadMentor: e.personalidadMentor,
+                  tratamiento: e.tratamiento,
+                  ajustes: e.ajustes,
+                  fechaNacimiento: e.fechaNacimiento,
+                  consentimientoFamilia: e.consentimientoFamilia,
+                  alias: e.alias,
+                  anonimo: e.anonimo,
+                  modo: e.modo,
+                  cursoId,
+                  mensajesMentor: e.mensajesMentor,
+                  pendientes: e.pendientes,
+                  idsSesion: e.idsSesion,
+                },
+                { accion: 'matricula', cursoId },
+                nuevoId(),
+              ),
         ),
-      guardarTest: (dominio) => setEstado((e) => ({ ...e, testHecho: true, dominio, dominioTest: dominio })),
-      /** El alumno decide estudiar (o volver a saltarse) un tema que el test marcó como dominado. */
-      estudiarIgualmente: (leccionId, estudiar) =>
-        setEstado((e) => {
-          const dominio = { ...e.dominio };
-          if (estudiar) delete dominio[leccionId];
-          else if (e.dominioTest?.[leccionId]) dominio[leccionId] = true;
-          return { ...e, dominio };
-        }),
-      empezarSesion: (modo, plan) => setEstado((e) => ({ ...e, modo, sesion: { ...plan, indice: 0 } })),
+      // Test, dominio, sesiones y lecciones completadas: en el móvil y, con sesión, también en el servidor.
+      ...accionesDeEstudio(setEstado),
       irAPaso: (indice) => setEstado((e) => (e.sesion ? { ...e, sesion: { ...e.sesion, indice } } : e)),
-      terminarSesion: () => setEstado((e) => ({ ...e, sesion: null })),
-      completarLeccion: (leccionId) =>
-        setEstado((e) =>
-          e.completadas.includes(leccionId) ? e : { ...e, completadas: [...e.completadas, leccionId] },
-        ),
       anadirMensaje: (mensaje) =>
         setEstado((e) => ({
           ...e,

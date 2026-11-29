@@ -6,6 +6,35 @@ Registro de las sesiones de trabajo del Equipo C: actividades, coordinación, re
 
 ---
 
+## Trabajo entre sesiones · Sábado 28/11/2026
+
+**Participan:** Jeremy, Andrea
+
+### Actividades
+
+| Nombre | Actividad |
+|---|---|
+| Jeremy | Progreso del alumno en el servidor (backend): rutas con sesión para el curso actual, la matrícula, el resultado del test inicial, estudiar igualmente una lección, las sesiones de estudio, las lecciones completadas y los eventos de aprendizaje. Sin migración: usa las tablas de la 001. Fusionada el 29/11 en [#61](https://github.com/Daniel-al435456/Reto480EquipoC/pull/61). |
+| Jeremy | Progreso del alumno en el servidor (app): con sesión, el curso, el test, las sesiones y las lecciones completadas se guardan también en el servidor y se recuperan al entrar desde otro dispositivo. Cada cambio se aplica en el móvil y se envía desde una lista de pendientes; sin conexión, la app avisa y lo reenvía después. Sin backend, todo sigue en el móvil. Terminada el 28/11 y fusionada el 29/11 en [#69](https://github.com/Daniel-al435456/Reto480EquipoC/pull/69). |
+| Andrea | Derivaciones a un tutor guardadas en la base de datos: con sesión, pedir un tutor guarda una fila en `derivaciones` con motivo `alumno`, y cuando el mentor deriva por señales de malestar, con motivo `malestar`, junto con el evento `derivacion_tutor`. No se guarda el texto de la consulta. Fusionada el 29/11 en [#68](https://github.com/Daniel-al435456/Reto480EquipoC/pull/68). |
+| Andrea | Avisos sobre la IA en la app: el mentor indica que usa IA y puede equivocarse, y marca las respuestas automáticas cuando la IA no está disponible; en las actividades escritas se indica si ha corregido la IA o solo las palabras clave. Fusionada el 29/11 en [#66](https://github.com/Daniel-al435456/Reto480EquipoC/pull/66). |
+
+### Problemas y soluciones
+
+| Problema | Solución |
+|---|---|
+| La opción «Hablar con un tutor» confirmaba la petición, pero no la guardaba, aunque la tabla `derivaciones` ya existía. | Con la cuenta del alumno en el servidor ([#56](https://github.com/Daniel-al435456/Reto480EquipoC/pull/56)), el backend sabe quién la pide y la guarda. Sin sesión o sin base de datos, el alumno recibe la misma respuesta. |
+| Sin IA, una respuesta escrita correcta pero con otras palabras se marcaba como incorrecta sin explicación, y las respuestas del mentor sin IA no se distinguían de las redactadas por ella. | La app avisa en cada caso: respuesta automática del mentor y corrección solo por palabras clave, con la invitación a compararla con la solución. |
+
+### Herramientas de IA utilizadas
+
+| Herramienta | Modelo | Uso |
+|---|---|---|
+| Claude (claude.ai) | Claude Opus 5.5 | Andrea: derivaciones a un tutor, avisos sobre la IA y redacción de esta entrada |
+| Claude | Claude Opus 5.5 | Jeremy: progreso del alumno en el servidor (backend y app) |
+
+---
+
 ## Trabajo entre sesiones · Viernes 27/11/2026
 
 **Participan:** Jeremy, Andrea
@@ -20,7 +49,7 @@ Registro de las sesiones de trabajo del Equipo C: actividades, coordinación, re
 | Jeremy | Validación del curso antes de cargarlo (`validar_curso.sql`): si el fichero tiene algún fallo, no carga nada y lista todos los fallos con la lección afectada. Fusionada en [#51](https://github.com/Daniel-al435456/Reto480EquipoC/pull/51). |
 | Jeremy | Tabla de derivaciones a un tutor (migración 003): registra cada derivación con su motivo y su estado, sin guardar el texto de la consulta. Fusionada en [#52](https://github.com/Daniel-al435456/Reto480EquipoC/pull/52). |
 | Jeremy | Cuenta del alumno en la base de datos (migración 004): alta, inicio y cierre de sesión, perfil, cambio de contraseña y eliminación de la cuenta, con contraseñas en Argon2id. Con sesión, el backend quita el nombre del alumno de lo que se envía a la IA y calcula si es menor con su fecha de nacimiento. Fusionada el 28/11 en [#56](https://github.com/Daniel-al435456/Reto480EquipoC/pull/56). |
-| Jeremy | La app usa la cuenta guardada en el servidor: el alta, la sesión y el perfil van al backend, y sin backend la app sigue en modo local. Fusionada el 28/11 en [#59](https://github.com/Daniel-al435456/Reto480EquipoC/pull/59). |
+| Jeremy | La app usa la cuenta guardada en el servidor: el alta, la sesión y el perfil van al backend, y sin backend la app sigue en modo local. Fusionada el 28/11 en [#58](https://github.com/Daniel-al435456/Reto480EquipoC/pull/58) y [#59](https://github.com/Daniel-al435456/Reto480EquipoC/pull/59). |
 
 ### Problemas y soluciones
 

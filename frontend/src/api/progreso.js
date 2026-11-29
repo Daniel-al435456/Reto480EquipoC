@@ -199,3 +199,22 @@ export function estadoAlCompletarLeccion(estado, leccionId, id) {
   const idLocal = estado.sesion?.idLocal;
   return idLocal ? conPendiente(siguiente, { accion: 'completar', sesion: idLocal, leccionId }, id) : siguiente;
 }
+
+/*
+ * Actividades a medias de un paso de la sesión. Se guardan en la sesión para retomarlas si el alumno va al mentor y
+ * vuelve (la pantalla se cierra al salir): en qué actividad va, aciertos, fallos y la respuesta ya comprobada.
+ */
+
+/** Guarda las actividades del paso `paso` de la sesión en curso. Sin sesión, no hace nada. */
+export function estadoConActividades(estado, paso, datos) {
+  if (!estado.sesion) return estado;
+  return { ...estado, sesion: { ...estado.sesion, actividades: { paso, ...datos } } };
+}
+
+/** Las actividades guardadas de ese paso y esa lección, o null si no hay (o son de otro paso). */
+export function actividadesGuardadas(estado, paso, leccionId) {
+  const guardadas = estado.sesion?.actividades;
+  if (!guardadas || guardadas.paso !== paso || guardadas.leccionId !== leccionId) return null;
+  const { paso: _paso, ...datos } = guardadas;
+  return datos;
+}

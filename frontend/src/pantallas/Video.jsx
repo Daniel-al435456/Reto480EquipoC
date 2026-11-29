@@ -1,8 +1,7 @@
 import { Boton } from '../componentes/Boton.jsx';
-import { IconoMentor } from '../componentes/Iconos.jsx';
+import { EnlaceMentor } from '../componentes/EnlaceMentor.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { ReproductorVideo } from '../componentes/ReproductorVideo.jsx';
-import { rutaSesion } from '../api/mentor.js';
 import { useEstado } from '../hooks/useEstado.jsx';
 import comun from './comun.module.css';
 
@@ -17,7 +16,7 @@ const FORMATO = {
  * En el modo sin audio muestra la versión en texto; en la sesión exprés, el resumen.
  */
 export function Video({ leccion, paso, numero, total, alSiguiente, alSalir, navegar }) {
-  const { estado, registrarEvento, ponerContextoMentor } = useEstado();
+  const { registrarEvento } = useEstado();
 
   const terminar = () => {
     registrarEvento('contenido_completado', { leccionId: leccion.id, formato: paso.tipo });
@@ -52,17 +51,7 @@ export function Video({ leccion, paso, numero, total, alSiguiente, alSalir, nave
       }
       pie={
         <>
-          <a
-            href="#/mentor"
-            className={comun.enlaceAccion}
-            onClick={(e) => {
-              e.preventDefault();
-              ponerContextoMentor({ leccionId: leccion.id, titulo: leccion.titulo, origen: rutaSesion(estado) });
-              navegar('/mentor');
-            }}
-          >
-            <IconoMentor tamano={18} /> ¿Dudas? Pregunta al mentor
-          </a>
+          <EnlaceMentor leccion={leccion} navegar={navegar} />
           <Boton anchoCompleto onClick={terminar}>
             Continuar con las actividades
           </Boton>

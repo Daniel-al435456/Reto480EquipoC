@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  actividadesGuardadas,
   conPendiente,
   estadoAlCompletarLeccion,
   estadoAlEmpezarSesion,
   estadoAlTerminarSesion,
+  estadoConActividades,
   estadoTrasDominio,
   estadoTrasTest,
   eventoParaServidor,
@@ -306,5 +308,32 @@ describe('qué cambio queda pendiente tras cada acción del estudio', () => {
     const antigua = { ...base, sesion: { pasos: [], indice: 0 } };
     assert.deepEqual(estadoAlCompletarLeccion(antigua, 'a', 'p1').pendientes, []);
     assert.deepEqual(estadoAlTerminarSesion(antigua, 'completada', 'p1').pendientes, []);
+  });
+});
+
+describe('actividades a medias al ir al mentor', () => {
+  const sesion = { pasos: [{ tipo: 'video', leccionId: 'a' }, { tipo: 'actividades', leccionId: 'a' }], indice: 1, idLocal: 'l1' };
+  const datos = { leccionId: 'a', indice: 1, aciertos: 1, fallos: 0, resultado: { correcta: true }, respuesta: true };
+
+  it('se guardan en la sesión, con el paso, y se recuperan al volver a ese mismo paso', () => {
+    const estado = estadoConActividades({ sesion }, 1, datos);
+    assert.deepEqual(estado.sesion.actividades, { paso: 1, ...datos });
+    assert.deepEqual(actividadesGuardadas(estado, 1, 'a'), datos);
+  });
+
+  it('una sesión nueva no hereda las actividades de la anterior', () => {
+    const conActividades = { ...estadoConActividades({ sesion, token: null }, 1, datos), cursoId: 'c' };
+    const nueva = estadoAlEmpezarSesion(conActividades, { minutos: 10, audio: true }, { pasos: sesion.pasos, minutos: 7 }, 'l2', 'p1', 'p0');
+    assert.equal(nueva.sesion.actividades, undefined);
+    assert.equal(actividadesGuardadas(nueva, 1, 'a'), null);
+  });
+
+  it('no se recuperan en otro paso, de otra lección ni sin sesión', () => {
+    const estado = estadoConActividades({ sesion }, 1, datos);
+    assert.equal(actividadesGuardadas(estado, 3, 'a'), null);
+    assert.equal(actividadesGuardadas(estado, 1, 'b'), null);
+    assert.equal(actividadesGuardadas({ sesion: null }, 1, 'a'), null);
+    // Sin sesión no se guarda nada.
+    assert.deepEqual(estadoConActividades({ sesion: null }, 1, datos), { sesion: null });
   });
 });

@@ -14,6 +14,7 @@ import {
   estadoAlCompletarLeccion,
   estadoAlEmpezarSesion,
   estadoAlTerminarSesion,
+  estadoConActividades,
   estadoTrasDominio,
   estadoTrasTest,
   eventoParaServidor,
@@ -176,5 +177,7 @@ export function accionesDeEstudio(setEstado) {
     terminarSesion: (estadoSesion = 'completada') =>
       setEstado((e) => estadoAlTerminarSesion(e, estadoSesion, nuevoId())),
     completarLeccion: (leccionId) => setEstado((e) => estadoAlCompletarLeccion(e, leccionId, nuevoId())),
+    /** Actividades a medias de un paso, para retomarlas al volver del mentor. Solo en el móvil. */
+    guardarActividades: (paso, datos) => setEstado((e) => estadoConActividades(e, paso, datos)),
   };
 }

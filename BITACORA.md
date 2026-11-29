@@ -6,6 +6,43 @@ Registro de las sesiones de trabajo del Equipo C: actividades, coordinación, re
 
 ---
 
+## Trabajo entre sesiones · Viernes 27/11/2026
+
+**Participan:** Jeremy, Andrea
+
+### Actividades
+
+| Nombre | Actividad |
+|---|---|
+| Andrea | Curso de muestra con los 15 primeros vídeos del [curso de Python de La Geekipedia De Ernesto](https://www.youtube.com/playlist?list=PLyvsggKtwbLW1j0d5yaCkRF9Axpdlhsxz), divididos en 53 lecciones de 3 a 8 minutos cortadas en cambios de tema, con lectura, resumen y dos actividades cada una. El reproductor solo muestra el trozo de cada lección y avisa al alumno del tramo; el test inicial tiene una pregunta por vídeo. Incluye la migración 002 (aviso de Python 2 en las lecciones). Fusionada en [#46](https://github.com/Daniel-al435456/Reto480EquipoC/pull/46). |
+| Andrea | Plantillas y guía para desplegar con cuentas propias: base de datos en Supabase, backend en Render (`render.yaml`) y frontend en Netlify (`netlify.toml`), con `docs/despliegue.md`. Probado de principio a fin con cuentas propias. Fusionada en [#49](https://github.com/Daniel-al435456/Reto480EquipoC/pull/49). |
+| Andrea | IA en tiempo real con Groq: filtro de privacidad (`app/privacidad.py`), agente Diagnóstico, agente Mentor (con el contenido del curso, el progreso del alumno, la conversación, la personalidad y el trato elegidos, y botón para abrir la lección que propone) y corrección de respuestas escritas con IA. Sin clave o si la IA falla, todo funciona como antes. La app marca lo que redacta la IA. Documentado en `docs/ia.md`. Fusionada en [#54](https://github.com/Daniel-al435456/Reto480EquipoC/pull/54). |
+| Jeremy | Validación del curso antes de cargarlo (`validar_curso.sql`): si el fichero tiene algún fallo, no carga nada y lista todos los fallos con la lección afectada. Fusionada en [#51](https://github.com/Daniel-al435456/Reto480EquipoC/pull/51). |
+| Jeremy | Tabla de derivaciones a un tutor (migración 003): registra cada derivación con su motivo y su estado, sin guardar el texto de la consulta. Fusionada en [#52](https://github.com/Daniel-al435456/Reto480EquipoC/pull/52). |
+| Jeremy | Cuenta del alumno en la base de datos (migración 004): alta, inicio y cierre de sesión, perfil, cambio de contraseña y eliminación de la cuenta, con contraseñas en Argon2id. Con sesión, el backend quita el nombre del alumno de lo que se envía a la IA y calcula si es menor con su fecha de nacimiento. Fusionada el 28/11 en [#56](https://github.com/Daniel-al435456/Reto480EquipoC/pull/56). |
+| Jeremy | La app usa la cuenta guardada en el servidor: el alta, la sesión y el perfil van al backend, y sin backend la app sigue en modo local. Fusionada el 28/11 en [#59](https://github.com/Daniel-al435456/Reto480EquipoC/pull/59). |
+
+### Problemas y soluciones
+
+| Problema | Solución |
+|---|---|
+| Los vídeos del curso duran entre 5 y 31 minutos y la mayoría no cabe en una sesión de 10. | Cada vídeo se divide en lecciones de 3 a 8 minutos, cortadas en cambios de tema según las marcas de tiempo de los subtítulos. El reproductor se para al final del trozo y vuelve al inicio si se retrocede. |
+| La lectura del curso desde la base de datos ([#45](https://github.com/Daniel-al435456/Reto480EquipoC/pull/45)) y el curso troceado ([#46](https://github.com/Daniel-al435456/Reto480EquipoC/pull/46)) cambiaban los mismos ficheros y usaban nombres distintos para el trozo de vídeo. | El curso troceado se adaptó a los nombres de [#45](https://github.com/Daniel-al435456/Reto480EquipoC/pull/45) (`inicioS`, `finS`) y la lectura desde la base de datos pasó a devolver también los vídeos y el aviso de cada lección. |
+| En el plan gratuito de Supabase, la conexión directa a la base de datos solo funciona por IPv6, y Render no la admite. | El backend se conecta por el *Session pooler* de Supabase. La guía de despliegue indica qué cadena copiar. |
+| En las primeras pruebas, el mentor remitía a la lección sin explicar la duda, repetía el mismo ejemplo, mostraba identificadores internos de las lecciones y sugería temas que el curso no tiene. La corrección justificó un rechazo con un dato falso. | Instrucciones más precisas (explicar primero, no repetir ejemplos, nombrar solo lecciones del índice, no afirmar lo que la lección no explica) y comprobación de cada respuesta antes de mostrarla. |
+| En el plan gratuito de Groq, el modelo del mentor admite pocas peticiones por minuto. | Si llega a su límite, responde el modelo pequeño; si los dos están al límite, se usa la respuesta de respaldo. |
+| La corrección con IA no estaba en la propuesta P1. | Pendiente de aprobar en equipo. |
+
+### Herramientas de IA utilizadas
+
+| Herramienta | Modelo | Uso |
+|---|---|---|
+| Claude (claude.ai) | Claude Opus 5.5 | Andrea: troceado del curso y contenido de las lecciones, reproductor, despliegue, integración de la IA y redacción de esta entrada |
+| Claude Code | Claude Opus 5.5 | Andrea: extracción de los subtítulos y las marcas de tiempo de los vídeos |
+| Claude | Claude Opus 5.5 | Jeremy: validación del curso, tabla de derivaciones y cuenta del alumno |
+
+---
+
 ## Trabajo entre sesiones · Jueves 26/11/2026
 
 **Participan:** Daniel, Jeremy, Andrea

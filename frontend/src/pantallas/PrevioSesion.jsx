@@ -1,6 +1,8 @@
 import { nombreCorto } from '../api/cuenta.js';
 import { useMemo, useState } from 'react';
 import { planificarSesion } from '../api/cliente.js';
+import { sesionAMedias } from '../api/planificador.js';
+import { AvisoSesionAMedias } from '../componentes/AvisoSesionAMedias.jsx';
 import { Boton } from '../componentes/Boton.jsx';
 import { IconoAudio, IconoSinAudio } from '../componentes/Iconos.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
@@ -40,7 +42,15 @@ export function PrevioSesion({ cursoId, navegar }) {
   if (!curso || !plan) return null;
   const tituloLeccion = (id) => curso.lecciones.find((l) => l.id === id)?.titulo;
 
+  // Sesión que el alumno dejó a medias (por ejemplo, saliendo por la barra desde el mentor): puede seguir donde estaba.
+  const aMedias = sesionAMedias(estado, curso);
+  const avisoAMedias = (
+    <AvisoSesionAMedias aMedias={aMedias} consecuencia="Si empiezas otra, esta se quedará sin terminar." navegar={navegar} />
+  );
+
   const empezar = () => {
+    // Si había una sesión a medias, empezarSesion la cierra como abandonada (api/progreso.js).
+    if (estado.sesion) registrarEvento('sesion_abandonada', { cursoId, paso: estado.sesion.indice });
     empezarSesion({ minutos, audio }, plan);
     registrarEvento('sesion_iniciada', { cursoId, minutos, audio, pasos: plan.pasos.length });
     navegar(`/curso/${cursoId}/sesion/0`);
@@ -49,6 +59,7 @@ export function PrevioSesion({ cursoId, navegar }) {
   if (plan.pasos.length === 0) {
     return (
       <Pantalla antetitulo={curso.titulo} titulo="¡Curso completado!">
+        {avisoAMedias}
         <p className={comun.correcto}>Has terminado todas las lecciones de este curso.</p>
         <Boton anchoCompleto onClick={() => navegar('/progreso')}>
           Ver mi progreso
@@ -65,11 +76,13 @@ export function PrevioSesion({ cursoId, navegar }) {
       antetitulo={nombreCorto(estado) ? `Hola, ${nombreCorto(estado)}` : curso.titulo}
       titulo="¿Cómo quieres estudiar hoy?"
       pie={
-        <Boton anchoCompleto onClick={empezar}>
-          Empezar · {plan.minutos} min
+        // Con una sesión a medias, la acción principal es continuarla: empezar otra pasa a secundaria.
+        <Boton anchoCompleto variante={aMedias ? 'secundario' : undefined} onClick={empezar}>
+          {aMedias ? 'Empezar otra' : 'Empezar'} · {plan.minutos} min
         </Boton>
       }
     >
+      {avisoAMedias}
       <fieldset className={comun.grupo}>
         <legend>¿Cuánto tiempo tienes?</legend>
         <div className={comun.segmentado}>

@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  actividadesGuardadas,
   conPendiente,
   estadoAlCompletarLeccion,
   estadoAlEmpezarSesion,
   estadoAlTerminarSesion,
+  estadoConActividades,
   estadoTrasDominio,
   estadoTrasTest,
   eventoParaServidor,
@@ -281,9 +283,57 @@ describe('qué cambio queda pendiente tras cada acción del estudio', () => {
     assert.deepEqual(terminada.pendientes[3], { id: 'p4', accion: 'terminar', sesion: 'local-1', estado: 'abandonada' });
   });
 
+  it('empezar una sesión con otra a medias cierra la anterior como abandonada antes de crear la nueva', () => {
+    const plan = { pasos: [{ tipo: 'video', leccionId: 'b' }, { tipo: 'actividades', leccionId: 'b' }], minutos: 7 };
+    const aMedias = { ...base, sesion: { pasos: [], indice: 1, idLocal: 'local-1' } };
+    const nueva = estadoAlEmpezarSesion(aMedias, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.equal(nueva.sesion.idLocal, 'local-2');
+    assert.deepEqual(
+      nueva.pendientes.map((p) => [p.id, p.accion, p.sesion, p.estado]),
+      [
+        ['p1', 'terminar', 'local-1', 'abandonada'],
+        ['p2', 'crearSesion', 'local-2', undefined],
+      ],
+    );
+    // Sin sesión en el servidor, solo se sustituye la sesión del móvil.
+    const sinCuenta = estadoAlEmpezarSesion({ ...aMedias, token: null }, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.equal(sinCuenta.sesion.idLocal, 'local-2');
+    assert.deepEqual(sinCuenta.pendientes, []);
+    // Una sesión de antes de guardarse en el servidor (sin idLocal) no se envía.
+    const antigua = estadoAlEmpezarSesion({ ...base, sesion: { pasos: [], indice: 0 } }, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.deepEqual(antigua.pendientes.map((p) => p.accion), ['crearSesion']);
+  });
+
   it('una sesión de antes de guardarse en el servidor (sin idLocal) no envía nada al terminar ni al completar', () => {
     const antigua = { ...base, sesion: { pasos: [], indice: 0 } };
     assert.deepEqual(estadoAlCompletarLeccion(antigua, 'a', 'p1').pendientes, []);
     assert.deepEqual(estadoAlTerminarSesion(antigua, 'completada', 'p1').pendientes, []);
+  });
+});
+
+describe('actividades a medias al ir al mentor', () => {
+  const sesion = { pasos: [{ tipo: 'video', leccionId: 'a' }, { tipo: 'actividades', leccionId: 'a' }], indice: 1, idLocal: 'l1' };
+  const datos = { leccionId: 'a', indice: 1, aciertos: 1, fallos: 0, resultado: { correcta: true }, respuesta: true };
+
+  it('se guardan en la sesión, con el paso, y se recuperan al volver a ese mismo paso', () => {
+    const estado = estadoConActividades({ sesion }, 1, datos);
+    assert.deepEqual(estado.sesion.actividades, { paso: 1, ...datos });
+    assert.deepEqual(actividadesGuardadas(estado, 1, 'a'), datos);
+  });
+
+  it('una sesión nueva no hereda las actividades de la anterior', () => {
+    const conActividades = { ...estadoConActividades({ sesion, token: null }, 1, datos), cursoId: 'c' };
+    const nueva = estadoAlEmpezarSesion(conActividades, { minutos: 10, audio: true }, { pasos: sesion.pasos, minutos: 7 }, 'l2', 'p1', 'p0');
+    assert.equal(nueva.sesion.actividades, undefined);
+    assert.equal(actividadesGuardadas(nueva, 1, 'a'), null);
+  });
+
+  it('no se recuperan en otro paso, de otra lección ni sin sesión', () => {
+    const estado = estadoConActividades({ sesion }, 1, datos);
+    assert.equal(actividadesGuardadas(estado, 3, 'a'), null);
+    assert.equal(actividadesGuardadas(estado, 1, 'b'), null);
+    assert.equal(actividadesGuardadas({ sesion: null }, 1, 'a'), null);
+    // Sin sesión no se guarda nada.
+    assert.deepEqual(estadoConActividades({ sesion: null }, 1, datos), { sesion: null });
   });
 });

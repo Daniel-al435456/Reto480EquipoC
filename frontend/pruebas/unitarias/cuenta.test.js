@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   cambiosPermitidos,
   comprobarContrasena,
+  datosInicialesRegistro,
   EMAIL_VALIDO,
   errorContrasena,
   nombreVisible,
@@ -49,5 +50,43 @@ describe('datos de la cuenta', () => {
     const estado = { anonimo: true, alias: 'Rayo amable', cuenta: { nombre: 'Lucía', apellidos: 'García' } };
     assert.equal(nombreVisible(estado), 'Rayo amable');
     assert.equal(nombreVisible({ ...estado, anonimo: false }), 'Lucía García');
+  });
+});
+
+describe('paso 1 del alta al volver desde la fecha de nacimiento o para cambiar el correo', () => {
+  const cuenta = { empresa: 'Acme', nombre: 'Lucía', apellidos: 'García', email: 'lucia@acme.es', puesto: 'Ventas', creada: 'x' };
+  const enAlta = { cuenta, sesionIniciada: true, altaCompleta: false };
+  const vacio = { empresa: '', nombre: '', apellidos: '', email: '', contrasena: '', puesto: '' };
+
+  it('sin cuenta, el formulario empieza vacío aunque haya una contraseña en memoria', () => {
+    assert.deepEqual(datosInicialesRegistro({ cuenta: null }, 'clave1234', '/edad'), { datos: vacio, acepta: false, corrigiendo: false });
+  });
+
+  it('con el alta a medias y la corrección pedida, recupera lo que escribió, también la contraseña si sigue en memoria', () => {
+    assert.deepEqual(datosInicialesRegistro(enAlta, 'clave1234', '/edad'), {
+      datos: { empresa: 'Acme', nombre: 'Lucía', apellidos: 'García', email: 'lucia@acme.es', contrasena: 'clave1234', puesto: 'Ventas' },
+      acepta: true,
+      corrigiendo: true,
+    });
+  });
+
+  it('si la contraseña ya no está en memoria (la app se recargó), hay que escribirla otra vez', () => {
+    const { datos, corrigiendo } = datosInicialesRegistro(enAlta, null, '/edad');
+    assert.equal(datos.contrasena, '');
+    assert.equal(datos.nombre, 'Lucía');
+    assert.equal(corrigiendo, true);
+  });
+
+  it('sin pedir la corrección (por ejemplo, «Crear otra cuenta» desde la bienvenida), empieza vacío', () => {
+    assert.deepEqual(datosInicialesRegistro(enAlta, 'clave1234', null), { datos: vacio, acepta: false, corrigiendo: false });
+  });
+
+  it('con el alta ya terminada, empieza vacío: es una cuenta nueva', () => {
+    for (const estado of [
+      { cuenta, sesionIniciada: false, altaCompleta: true },
+      { cuenta, sesionIniciada: true, altaCompleta: true },
+    ]) {
+      assert.deepEqual(datosInicialesRegistro(estado, 'clave1234', '/edad'), { datos: vacio, acepta: false, corrigiendo: false });
+    }
   });
 });

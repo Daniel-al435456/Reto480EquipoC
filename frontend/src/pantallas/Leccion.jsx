@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DURACION_ACTIVIDADES } from '../api/datos.js';
-import { leccionesPendientes, planificarLeccion } from '../api/planificador.js';
+import { leccionesPendientes, planificarLeccion, sesionAMedias } from '../api/planificador.js';
+import { AvisoSesionAMedias } from '../componentes/AvisoSesionAMedias.jsx';
 import { Boton } from '../componentes/Boton.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { useEstado } from '../hooks/useEstado.jsx';
@@ -35,6 +36,8 @@ export function Leccion({ cursoId, leccionId, navegar }) {
 
   const empezar = (soloActividades) => {
     const plan = planificarLeccion(leccion, { audio, soloActividades });
+    // Si había una sesión a medias, empezarSesion la cierra como abandonada (api/progreso.js).
+    if (estado.sesion) registrarEvento('sesion_abandonada', { cursoId, paso: estado.sesion.indice });
     empezarSesion({ ...estado.modo, audio }, plan);
     registrarEvento('leccion_elegida', { cursoId, leccionId, soloActividades, repaso });
     navegar(`/curso/${cursoId}/sesion/0`);
@@ -59,6 +62,14 @@ export function Leccion({ cursoId, leccionId, navegar }) {
     >
       <span className={clase}>{etiqueta}</span>
       <p className={comun.medio}>{leccion.descripcion}</p>
+
+      {/* Antes de empezar esta lección, avisa de la sesión a medias: empezar la cerraría como abandonada. */}
+      <AvisoSesionAMedias
+        aMedias={sesionAMedias(estado, curso)}
+        consecuencia="Si empiezas esta lección, la sesión que tienes a medias se quedará sin terminar."
+        navegar={navegar}
+        variante="secundario"
+      />
 
       <fieldset className={comun.grupo}>
         <legend>¿Puedes escuchar audio?</legend>

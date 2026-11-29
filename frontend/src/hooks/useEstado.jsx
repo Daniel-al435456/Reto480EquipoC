@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ponerTokenSesion } from '../api/cliente.js';
 import { cambiosPermitidos } from '../api/cuenta.js';
 import { borrarClavesAntiguas } from '../api/progresoLocal.js';
-import { mensajeDeError } from '../api/sesion.js';
+import { estadoConCuentaNueva, mensajeDeError } from '../api/sesion.js';
 import { conPendiente } from '../api/progreso.js';
 import { accionesDeEstudio, accionesDeProgreso, nuevoId } from './progresoServidor.js';
 import { accionesDeSesion } from './sesionServidor.js';
@@ -77,7 +77,10 @@ const estadoInicial = {
   sesion: null,
   mensajesMentor: [MENSAJE_INICIAL_MENTOR],
   mentorNoLeido: false,
-  /** Lección de la que se habla al abrir el mentor desde una lección: { leccionId, titulo }. */
+  /**
+   * Lección de la que se habla al abrir el mentor desde una lección, { leccionId, titulo }, y pantalla desde la que se
+   * abrió, `origen`, a la que vuelve (volverDesdeMentor en api/mentor.js).
+   */
   contextoMentor: null,
   eventos: [],
   /** Token de la sesión en el servidor (con backend). Nunca la contraseña. */
@@ -190,8 +193,12 @@ export function EstadoProvider({ children }) {
         setEstado((e) => (e.altaCompleta ? e : { ...e, consentimientoFamilia: new Date().toISOString() })),
       ponerContextoMentor: (contexto) => setEstado((e) => ({ ...e, contextoMentor: contexto })),
       // Paso 1 del alta. Con backend, la cuenta aún no existe en el servidor: se crea al terminar el paso 4.
-      crearCuenta: (cuenta) =>
-        setEstado((e) => ({ ...e, cuenta: { ...cuenta, creada: new Date().toISOString() }, sesionIniciada: true })),
+      // Una cuenta nueva no hereda nada de otra del móvil; al corregir el paso 1, solo cambian sus datos (api/sesion.js).
+      crearCuenta: (cuenta, opciones) =>
+        setEstado((e) => {
+          const creada = (opciones?.corrigiendo && e.cuenta?.creada) || new Date().toISOString();
+          return estadoConCuentaNueva(e, { ...cuenta, creada }, estadoInicial, opciones);
+        }),
       entrarConServidor: sesionServidor.entrarConServidor,
       // Desde el perfil solo se pueden cambiar algunos datos (CAMPOS_EDITABLES en api/cuenta.js); el resto solo la academia.
       // Devuelve una promesa: PerfilCuenta espera a que el servidor los guarde para confirmarlo.

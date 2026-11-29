@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { iniciarSesionServidor, usaBackend } from '../api/cliente.js';
 import { comprobarContrasena, EMAIL_VALIDO } from '../api/cuenta.js';
 import { mensajeDeError } from '../api/sesion.js';
+import { empezarCuentaNueva } from '../api/altaPendiente.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { Campo } from '../componentes/Campo.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
@@ -118,6 +119,7 @@ export function Entrar({ navegar }) {
           href="#/registro"
           onClick={(e) => {
             e.preventDefault();
+            empezarCuentaNueva();
             navegar('/registro');
           }}
         >

@@ -971,3 +971,401 @@ describe('progreso en el servidor', () => {
     await contexto.close();
   });
 });
+
+describe('sesión a medias y volver desde el mentor', () => {
+  const curso = cursos[0].id;
+  const barra = (pagina, seccion) =>
+    pagina.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: seccion });
+  const enviadas = (servidorCuentas, metodo, ruta) =>
+    servidorCuentas.peticiones.filter((p) => p.metodo === metodo && p.ruta === ruta);
+
+  /** En las actividades, el mentor se ofrece después de comprobar: responde la primera y abre el mentor. */
+  async function mentorDesdeActividad(pagina) {
+    // Si ya la había comprobado (al volver del mentor sigue donde estaba), solo abre el mentor.
+    if (await boton(pagina, 'Comprobar').count()) {
+      const actividad = cursos[0].lecciones[0].actividades[0];
+      await pagina.getByLabel(actividad.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+      await boton(pagina, 'Comprobar').click();
+    }
+    await pagina.getByRole('link', { name: /Pregunta al mentor/ }).click();
+  }
+
+  /** Alta, curso y test hechos: el alumno está en el resultado del test. */
+  async function preparar() {
+    const movil = await abrir();
+    await completarAlta(movil.pagina);
+    await movil.pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await hacerTest(movil.pagina);
+    return movil;
+  }
+
+  it('tras salir de una sesión por la barra, Hoy ofrece continuarla, y empezar otra la cierra como abandonada', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await preparar();
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/0`, curso);
+    // Pasa del vídeo a las actividades: está en el paso 2 de 2.
+    await boton(pagina, 'Continuar con las actividades').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+
+    // Abre el mentor desde la sesión y se va por la barra.
+    await mentorDesdeActividad(pagina);
+    await boton(pagina, 'Volver a la sesión').waitFor();
+    await barra(pagina, 'Hoy').click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByText(/paso 2 de 2/).waitFor();
+    await boton(pagina, 'Continuar la sesión').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+
+    // Vuelve a salir por la barra y empieza otra sesión: la anterior se cierra como abandonada en el servidor.
+    await mentorDesdeActividad(pagina);
+    await barra(pagina, 'Hoy').click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByRole('button', { name: /^Empezar otra/ }).click();
+    await esperarCondicion(() => enviadas(servidorCuentas, 'POST', '/api/sesiones').length === 2);
+    await esperarCondicion(() =>
+      enviadas(servidorCuentas, 'POST', '/api/eventos').some((p) => p.cuerpo.tipo === 'sesion_abandonada'),
+    );
+    const abandono = enviadas(servidorCuentas, 'POST', '/api/eventos').find((p) => p.cuerpo.tipo === 'sesion_abandonada');
+    assert.deepEqual(abandono.cuerpo.detalles, { cursoId: curso, paso: 1 });
+    assert.deepEqual(enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1').map((p) => p.cuerpo), [{ estado: 'abandonada' }]);
+    const orden = servidorCuentas.peticiones.filter((p) => p.ruta.startsWith('/api/sesiones')).map((p) => `${p.metodo} ${p.ruta}`);
+    assert.deepEqual(orden, ['POST /api/sesiones', 'PATCH /api/sesiones/1', 'POST /api/sesiones']);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('la ficha de una lección avisa de la sesión a medias y deja continuarla antes de empezar otra cosa', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    const otra = cursos[0].lecciones[3];
+    const enlaceDeOtra = () =>
+      pagina.getByRole('link', { name: new RegExp(`^${otra.titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+
+    // Sin sesión a medias, la ficha no avisa de nada.
+    await pagina.goto(servidor.url + '#/progreso');
+    await enlaceDeOtra().click();
+    await pagina.getByRole('heading', { name: otra.titulo }).waitFor();
+    assert.equal(await pagina.getByText('Tienes una sesión a medias').count(), 0);
+
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    await mentorDesdeActividad(pagina);
+    await barra(pagina, 'Progreso').click();
+
+    // Abre otra lección desde Progreso: antes de estudiarla, ve que tiene una sesión a medias.
+    await enlaceDeOtra().click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByText(/Si empiezas esta lección, la sesión que tienes a medias se quedará sin terminar/).waitFor();
+    await pagina.getByRole('button', { name: /^Estudiar la lección/ }).waitFor();
+    await boton(pagina, 'Continuar la sesión').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  /** Responde bien las actividades de verdadero o falso de una lección y llega a «Actividades terminadas». */
+  async function responderActividades(pagina, leccion) {
+    for (const [indice, actividad] of leccion.actividades.entries()) {
+      assert.equal(actividad.tipo, 'vf');
+      await pagina.getByLabel(actividad.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+      await boton(pagina, 'Comprobar').click();
+      await boton(pagina, indice === leccion.actividades.length - 1 ? 'Terminar' : 'Siguiente actividad').click();
+    }
+    await pagina.getByRole('heading', { name: 'Actividades terminadas' }).waitFor();
+  }
+
+  it('en «Actividades terminadas» se puede salir de la sesión si quedan más lecciones; en el último paso, no hace falta', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await preparar();
+    // Sesión de 10 minutos sin audio: dos lecciones (lectura y actividades de cada una).
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('radio', { name: /^No/ }).check({ force: true });
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    await responderActividades(pagina, cursos[0].lecciones[0]);
+    await boton(pagina, 'Salir de la sesión').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/hoy`, curso);
+    assert.equal(await pagina.getByText('Tienes una sesión a medias').count(), 0);
+    await esperarCondicion(() => enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1').length === 1);
+    assert.deepEqual(enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1')[0].cuerpo, { estado: 'abandonada' });
+    // La lección terminada cuenta: se completó antes de salir.
+    const deLaSesion = servidorCuentas.peticiones.filter((p) => p.ruta.startsWith('/api/sesiones/1')).map((p) => `${p.metodo} ${p.ruta}`);
+    assert.deepEqual(deLaSesion, [`PUT /api/sesiones/1/lecciones/${cursos[0].lecciones[0].id}`, 'PATCH /api/sesiones/1']);
+
+    // Una lección suelta, solo las actividades: es el último paso y basta con «Continuar».
+    await pagina.goto(servidor.url + `#/curso/${curso}/leccion/${cursos[0].lecciones[0].id}`);
+    await pagina.getByRole('button', { name: /^Solo las actividades/ }).click();
+    await responderActividades(pagina, cursos[0].lecciones[0]);
+    assert.equal(await boton(pagina, 'Salir de la sesión').count(), 0);
+    await boton(pagina, 'Continuar').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('mientras responde una actividad no puede abrir el mentor; después de comprobarla, sí', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    await pagina.getByRole('heading', { name: '¿Verdadero o falso?' }).waitFor();
+    const abrirMentor = () => pagina.getByRole('button', { name: /^Preguntar al mentor sobre|^Abrir el mentor$/ });
+    const enlaceMentor = () => pagina.getByRole('link', { name: /Pregunta al mentor/ });
+    assert.equal(await abrirMentor().count(), 0);
+    assert.equal(await enlaceMentor().count(), 0);
+
+    const actividad = cursos[0].lecciones[0].actividades[0];
+    await pagina.getByLabel(actividad.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await enlaceMentor().click();
+    await pagina.getByRole('heading', { name: 'Mentor' }).waitFor();
+    await boton(pagina, 'Volver a la sesión').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('al volver del mentor, las actividades siguen donde estaban, con sus aciertos', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    const [primera, segunda] = cursos[0].lecciones[0].actividades;
+
+    // Acierta la primera, pregunta al mentor y vuelve: sigue en la primera, ya comprobada.
+    await mentorDesdeActividad(pagina);
+    await boton(pagina, 'Volver a la sesión').click();
+    await pagina.getByText('Actividad 1 de 2', { exact: false }).waitFor();
+    await pagina.getByText('Correcto', { exact: true }).waitFor();
+    assert.equal(await pagina.getByLabel(primera.correcta ? 'Verdadero' : 'Falso', { exact: true }).isChecked(), true);
+
+    await boton(pagina, 'Siguiente actividad').click();
+    await pagina.getByLabel(segunda.correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await boton(pagina, 'Terminar').click();
+    await pagina.getByText('Has acertado 2 de 2.').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('tras 2 fallos, el mentor da una pista; al hablar con él y volver, sigue en la misma actividad', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    const [primera, segunda] = cursos[0].lecciones[0].actividades;
+    // Falla las dos.
+    await pagina.getByLabel(primera.correcta ? 'Falso' : 'Verdadero', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await boton(pagina, 'Siguiente actividad').click();
+    await pagina.getByLabel(segunda.correcta ? 'Falso' : 'Verdadero', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await pagina.getByText('Tu mentor tiene una pista').waitFor();
+
+    await boton(pagina, 'Hablar con el mentor').click();
+    await pagina.getByRole('heading', { name: 'Mentor' }).waitFor();
+    await boton(pagina, 'Volver a la sesión').click();
+    await pagina.getByText('Actividad 2 de 2', { exact: false }).waitFor();
+    await pagina.getByText('No es correcto', { exact: true }).waitFor();
+    await boton(pagina, 'Terminar').click();
+    await pagina.getByText('Has acertado 0 de 2.').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('con el teclado, el foco no se pierde al comprobar ni al pasar a la actividad siguiente', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    // Una lección con una actividad de verdadero o falso y otra de respuesta escrita.
+    const leccion = cursos[0].lecciones[1];
+    await pagina.goto(servidor.url + `#/curso/${curso}/leccion/${leccion.id}`);
+    await pagina.getByRole('button', { name: /^Solo las actividades/ }).click();
+    const enfocado = () => pagina.evaluate(() => ({ etiqueta: document.activeElement?.tagName, texto: document.activeElement?.textContent?.trim() }));
+
+    await pagina.getByLabel(leccion.actividades[0].correcta ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').focus();
+    await pagina.keyboard.press('Enter');
+    await boton(pagina, 'Siguiente actividad').waitFor();
+    assert.deepEqual(await enfocado(), { etiqueta: 'BUTTON', texto: 'Siguiente actividad' });
+
+    // Al pasar a la siguiente, el foco va a su enunciado (el botón «Comprobar» empieza desactivado).
+    await pagina.keyboard.press('Enter');
+    await pagina.getByRole('heading', { name: 'Escribe tu respuesta' }).waitFor();
+    assert.equal((await enfocado()).texto, leccion.actividades[1].enunciado);
+
+    // Respuesta escrita: mientras se corrige, el botón se desactiva; al terminar, el foco vuelve a él.
+    await pagina.getByRole('textbox').fill('no lo sé');
+    await boton(pagina, 'Comprobar').focus();
+    await pagina.keyboard.press('Enter');
+    await boton(pagina, 'Terminar').waitFor();
+    assert.deepEqual(await enfocado(), { etiqueta: 'BUTTON', texto: 'Terminar' });
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('con el mentor con IA desactivado, no hay botón flotante y la pestaña del mentor solo ofrece un tutor', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    await pagina.goto(servidor.url + '#/perfil/privacidad');
+    await pagina.getByRole('switch', { name: /Mentor con IA/ }).click();
+    await pagina.goto(servidor.url + '#/progreso');
+    await pagina.getByRole('heading', { level: 1 }).waitFor();
+    assert.equal(await boton(pagina, 'Abrir el mentor').count(), 0);
+
+    await barra(pagina, 'Mentor').click();
+    await pagina.getByText('Has desactivado el mentor con IA').waitFor();
+    await boton(pagina, 'Hablar con un tutor de la academia').waitFor();
+    assert.equal(await pagina.getByPlaceholder('¿Dudas?').count(), 0);
+
+    // En las actividades, después de comprobar, el enlace ofrece hablar con un tutor.
+    await pagina.goto(servidor.url + `#/curso/${curso}/leccion/${cursos[0].lecciones[0].id}`);
+    await pagina.getByRole('button', { name: /^Solo las actividades/ }).click();
+    await pagina.getByLabel('Verdadero', { exact: true }).check({ force: true });
+    await boton(pagina, 'Comprobar').click();
+    await pagina.getByRole('link', { name: '¿Dudas? Habla con un tutor' }).waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('el mentor vuelve a la pantalla de la que se abrió, y no a una sesión que el alumno ya dejó', async () => {
+    const { contexto, pagina, errores } = await preparar();
+
+    // Desde Progreso, con el botón flotante.
+    await pagina.goto(servidor.url + '#/progreso');
+    await boton(pagina, 'Abrir el mentor').click();
+    await boton(pagina, 'Volver a tu progreso').click();
+    await pagina.waitForFunction(() => location.hash === '#/progreso');
+
+    // Desde una lección, también después de dejar de hablar de ella.
+    const leccion = cursos[0].lecciones[1];
+    await pagina.goto(servidor.url + `#/curso/${curso}/leccion/${leccion.id}`);
+    await pagina.getByRole('button', { name: `Preguntar al mentor sobre ${leccion.titulo}` }).click();
+    await pagina.getByRole('button', { name: /^Dejar de hablar de/ }).click();
+    await boton(pagina, 'Volver a la lección').click();
+    await pagina.waitForFunction((ruta) => location.hash === `#${ruta}`, `/curso/${curso}/leccion/${leccion.id}`);
+
+    // Deja una sesión por la barra: desde Progreso, el mentor vuelve a Progreso, no a la sesión.
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await pagina.getByRole('button', { name: /^Preguntar al mentor sobre/ }).click();
+    await barra(pagina, 'Progreso').click();
+    await boton(pagina, 'Abrir el mentor').click();
+    await boton(pagina, 'Volver a tu progreso').waitFor();
+    assert.equal(await boton(pagina, 'Volver a la sesión').count(), 0);
+
+    // Desde la pestaña del mentor no hay botón de volver.
+    await barra(pagina, 'Hoy').click();
+    await barra(pagina, 'Mentor').click();
+    await pagina.getByRole('heading', { name: 'Mentor' }).waitFor();
+    assert.equal(await pagina.locator('header button[aria-label^="Volver"]').count(), 0);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});
+
+describe('alta: volver desde la fecha de nacimiento', () => {
+  const valor = (pagina, etiqueta) => pagina.getByLabel(etiqueta, { exact: true }).inputValue();
+
+  it('vuelve al paso 1 con los datos rellenos, se pueden corregir y la cuenta se crea con la misma contraseña', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    await crearCuenta(pagina);
+    await boton(pagina, 'Volver').click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await valor(pagina, 'Nombre'), 'Lucía');
+    assert.equal(await valor(pagina, 'Correo electrónico'), 'lucia@acme.es');
+    assert.equal(await valor(pagina, 'Contraseña'), 'clave1234');
+    assert.equal(await pagina.getByLabel(/política de privacidad/).isChecked(), true);
+
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Lucía María');
+    await boton(pagina, 'Continuar').click();
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText('Elige un curso').waitFor();
+    const alta = servidorCuentas.peticiones.find((p) => p.metodo === 'POST' && p.ruta === '/api/cuenta');
+    assert.equal(alta.cuerpo.nombre, 'Lucía María');
+    assert.equal(alta.cuerpo.contrasena, 'clave1234');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('«Cambiar el correo» abre el paso 1 relleno, vuelve al paso 4 y crea la cuenta con el correo nuevo', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    // Otra persona ya tiene cuenta con el correo que va a usar Lucía.
+    servidorCuentas.crear({
+      empresa: 'Acme Formación',
+      nombre: 'Pablo',
+      apellidos: 'Ruiz',
+      email: 'lucia@acme.es',
+      contrasena: 'pablo1234',
+      fechaNacimiento: '1985-02-03',
+      alias: 'Zorro7',
+    });
+    await crearCuenta(pagina);
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText(/Ya hay una cuenta con ese correo/).waitFor();
+
+    await boton(pagina, 'Cambiar el correo').click();
+    assert.equal(await valor(pagina, 'Correo electrónico'), 'lucia@acme.es');
+    assert.equal(await valor(pagina, 'Contraseña'), 'clave1234');
+    // «Volver» lleva a donde estaba, no a la bienvenida.
+    await boton(pagina, 'Volver').click();
+    await pagina.getByText('Hazla a tu medida').waitFor();
+    await boton(pagina, 'Empezar a aprender').click();
+    await boton(pagina, 'Cambiar el correo').click();
+    await pagina.getByLabel('Correo electrónico').fill('lucia.garcia@acme.es');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Continuar').click(); // fecha de nacimiento, ya indicada
+    await boton(pagina, 'Continuar').click(); // alias
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText('Elige un curso').waitFor();
+    const altas = servidorCuentas.peticiones.filter((p) => p.metodo === 'POST' && p.ruta === '/api/cuenta');
+    assert.equal(altas.at(-1).cuerpo.email, 'lucia.garcia@acme.es');
+    assert.equal(altas.at(-1).cuerpo.contrasena, 'clave1234');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('quien llega al registro para crear una cuenta lo encuentra vacío, aunque antes se dejara una corrección a medias', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    servidorCuentas.crear({
+      empresa: 'Acme Formación',
+      nombre: 'Pablo',
+      apellidos: 'Ruiz',
+      email: 'lucia@acme.es',
+      contrasena: 'pablo1234',
+      fechaNacimiento: '1985-02-03',
+      alias: 'Zorro7',
+    });
+    await crearCuenta(pagina);
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    // Va a cambiar el correo, se arrepiente y vuelve sin enviar el paso 1.
+    await boton(pagina, 'Cambiar el correo').click();
+    await boton(pagina, 'Volver').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    // Elige iniciar sesión y, desde ahí, crear una cuenta: empieza vacío, sin los datos ni la contraseña de antes.
+    await boton(pagina, 'Iniciar sesión').click();
+    await pagina.getByRole('link', { name: 'Crea una' }).click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await valor(pagina, 'Nombre'), '');
+    assert.equal(await valor(pagina, 'Contraseña'), '');
+    await boton(pagina, 'Crear cuenta').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('si la app se recargó, al volver al paso 1 pide otra vez la contraseña', async () => {
+    const { contexto, pagina, errores } = await abrir();
+    await crearCuenta(pagina);
+    await pagina.reload();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+    await boton(pagina, 'Volver').click();
+    assert.equal(await valor(pagina, 'Nombre'), 'Lucía');
+    assert.equal(await valor(pagina, 'Contraseña'), '');
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByText(/Debe tener al menos/).waitFor();
+    assert.equal(await ruta(pagina), '/registro');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});

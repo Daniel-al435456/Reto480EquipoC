@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { contrasenaAlta } from '../api/altaPendiente.js';
+import { contrasenaAlta, olvidarContrasenaAlta, pedirCorreccionAlta } from '../api/altaPendiente.js';
 import { crearCuentaServidor, usaBackend } from '../api/cliente.js';
 import { errorContrasena } from '../api/cuenta.js';
 import { cuerpoAlta, mensajeDeError } from '../api/sesion.js';
@@ -50,7 +50,7 @@ export function Preferencias({ navegar }) {
       setEnviando(true);
       setError('');
       try {
-        entrarConServidor(await crearCuentaServidor(cuerpoAlta(estado, clave)));
+        entrarConServidor(await crearCuentaServidor(cuerpoAlta(estado, clave)), { alta: true });
       } catch (fallo) {
         setError(mensajeDeError(fallo));
         setCorreoRegistrado(fallo.codigo === 'email_registrado');
@@ -59,6 +59,7 @@ export function Preferencias({ navegar }) {
       }
     } else {
       completarAlta();
+      olvidarContrasenaAlta();
     }
     registrarEvento('alta_completada', {
       forma: ajustes.mentor,
@@ -86,7 +87,13 @@ export function Preferencias({ navegar }) {
               <Boton variante="secundario" onClick={() => navegar('/entrar')}>
                 Iniciar sesión
               </Boton>
-              <Boton variante="texto" onClick={() => navegar('/registro')}>
+              <Boton
+                variante="texto"
+                onClick={() => {
+                  pedirCorreccionAlta('/preferencias');
+                  navegar('/registro');
+                }}
+              >
                 Cambiar el correo
               </Boton>
             </div>

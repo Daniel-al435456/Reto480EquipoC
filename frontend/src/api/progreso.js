@@ -172,10 +172,14 @@ export function estadoTrasDominio(estado, leccionId, estudiar, id) {
   return conPendiente({ ...estado, dominio }, { accion: 'dominio', cursoId: estado.cursoId, leccionId, estudiar }, id);
 }
 
-/** Empieza una sesión de estudio. `idLocal` la identifica en el móvil hasta que el servidor le dé su id. */
-export function estadoAlEmpezarSesion(estado, modo, plan, idLocal, id) {
+/**
+ * Empieza una sesión de estudio. `idLocal` la identifica en el móvil hasta que el servidor le dé su id. Si había otra a
+ * medias (el alumno salió por la barra), antes se cierra como abandonada, con el cambio pendiente `idAbandono`.
+ */
+export function estadoAlEmpezarSesion(estado, modo, plan, idLocal, id, idAbandono) {
   const { minutos, audio } = modo;
-  const siguiente = { ...estado, modo, sesion: { ...plan, indice: 0, idLocal } };
+  const previo = estado.sesion ? estadoAlTerminarSesion(estado, 'abandonada', idAbandono) : estado;
+  const siguiente = { ...previo, modo, sesion: { ...plan, indice: 0, idLocal } };
   const lecciones = leccionesDelPlan(plan);
   const cambio = { accion: 'crearSesion', sesion: idLocal, cursoId: estado.cursoId, minutos, audio, lecciones };
   return conPendiente(siguiente, cambio, id);
@@ -194,4 +198,23 @@ export function estadoAlCompletarLeccion(estado, leccionId, id) {
   const siguiente = nueva ? { ...estado, completadas: [...estado.completadas, leccionId] } : estado;
   const idLocal = estado.sesion?.idLocal;
   return idLocal ? conPendiente(siguiente, { accion: 'completar', sesion: idLocal, leccionId }, id) : siguiente;
+}
+
+/*
+ * Actividades a medias de un paso de la sesión. Se guardan en la sesión para retomarlas si el alumno va al mentor y
+ * vuelve (la pantalla se cierra al salir): en qué actividad va, aciertos, fallos y la respuesta ya comprobada.
+ */
+
+/** Guarda las actividades del paso `paso` de la sesión en curso. Sin sesión, no hace nada. */
+export function estadoConActividades(estado, paso, datos) {
+  if (!estado.sesion) return estado;
+  return { ...estado, sesion: { ...estado.sesion, actividades: { paso, ...datos } } };
+}
+
+/** Las actividades guardadas de ese paso y esa lección, o null si no hay (o son de otro paso). */
+export function actividadesGuardadas(estado, paso, leccionId) {
+  const guardadas = estado.sesion?.actividades;
+  if (!guardadas || guardadas.paso !== paso || guardadas.leccionId !== leccionId) return null;
+  const { paso: _paso, ...datos } = guardadas;
+  return datos;
 }

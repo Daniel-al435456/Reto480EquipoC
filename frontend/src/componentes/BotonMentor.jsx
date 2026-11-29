@@ -4,7 +4,10 @@ import { useCurso } from '../hooks/useCurso.js';
 import { IconoIA } from './Iconos.jsx';
 import estilos from './BotonMentor.module.css';
 
-/** Pantallas donde no se muestra: el propio mentor, el alta, el test inicial (para no condicionarlo) y los formularios del perfil. */
+/**
+ * Pantallas donde no se muestra: el propio mentor, el alta, el test inicial (para no condicionarlo) y los formularios
+ * del perfil. Tampoco en las actividades de una sesión, donde la pantalla lo ofrece después de comprobar la respuesta.
+ */
 const OCULTO_EN = [
   '/mentor',
   '/bienvenida',
@@ -53,10 +56,14 @@ export function BotonMentor({ ruta, navegar }) {
   const { estado, ponerContextoMentor } = useEstado();
   const curso = useCurso(cursoActual(ruta));
   if (OCULTO_EN.some((patron) => coincide(patron, ruta))) return null;
+  // En las actividades de una sesión no se ofrece hasta comprobar la respuesta: lo hace la propia pantalla.
+  const enSesion = coincide('/curso/:cursoId/sesion/:paso', ruta);
+  if (enSesion && estado.sesion?.pasos?.[Number(enSesion.paso)]?.tipo === 'actividades') return null;
 
   const leccion = leccionActual(ruta, estado, curso);
   const abrir = () => {
-    ponerContextoMentor(leccion ? { leccionId: leccion.id, titulo: leccion.titulo } : null);
+    // origen: la pantalla a la que vuelve el mentor (volverDesdeMentor en api/mentor.js).
+    ponerContextoMentor({ ...(leccion ? { leccionId: leccion.id, titulo: leccion.titulo } : {}), origen: ruta });
     navegar('/mentor');
   };
 

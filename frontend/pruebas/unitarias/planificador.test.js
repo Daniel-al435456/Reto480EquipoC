@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cursos } from '../../src/api/datos.js';
-import { leccionesPendientes, planificarLeccion, planificarSesion } from '../../src/api/planificador.js';
+import { leccionesPendientes, planificarLeccion, planificarSesion, sesionAMedias } from '../../src/api/planificador.js';
 
 const curso = cursos[0];
 const TIEMPOS = [5, 10, 20];
@@ -62,5 +62,35 @@ describe('planificarLeccion', () => {
       planificarLeccion(leccion, { audio: true, soloActividades: true }).pasos.map((p) => p.tipo),
       ['actividades'],
     );
+  });
+});
+
+describe('sesionAMedias', () => {
+  const [a, b] = curso.lecciones;
+  const sesion = {
+    pasos: [
+      { tipo: 'video', leccionId: a.id },
+      { tipo: 'actividades', leccionId: a.id },
+      { tipo: 'video', leccionId: b.id },
+    ],
+    indice: 1,
+    idLocal: 'local-1',
+  };
+
+  it('con una sesión empezada en este curso, dice en qué lección y en qué paso va, y adónde se vuelve', () => {
+    assert.deepEqual(sesionAMedias({ cursoId: curso.id, sesion }, curso), {
+      titulo: a.titulo,
+      paso: 2,
+      pasos: 3,
+      ruta: `/curso/${curso.id}/sesion/1`,
+    });
+  });
+
+  it('sin sesión, con la de otro curso o con un paso que ya no existe, no hay sesión a medias', () => {
+    assert.equal(sesionAMedias({ cursoId: curso.id, sesion: null }, curso), null);
+    assert.equal(sesionAMedias({ cursoId: 'otro-curso', sesion }, curso), null);
+    assert.equal(sesionAMedias({ cursoId: curso.id, sesion: { ...sesion, indice: 7 } }, curso), null);
+    assert.equal(sesionAMedias({ cursoId: curso.id, sesion: { ...sesion, pasos: [{ tipo: 'video', leccionId: 'no-existe' }], indice: 0 } }, curso), null);
+    assert.equal(sesionAMedias({ cursoId: curso.id, sesion }, null), null);
   });
 });

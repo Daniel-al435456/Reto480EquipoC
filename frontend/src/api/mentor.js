@@ -5,6 +5,7 @@
  */
 
 import { esMenor } from './edad.js';
+import { coincide } from './rutas.js';
 
 export const PERSONALIDADES = [
   { id: 'amable', nombre: 'Amable', descripcion: 'Paciente y cercano. Te explica con calma.' },
@@ -98,4 +99,35 @@ export function historialIA(mensajes) {
     .filter((m) => m.autor === 'alumno' || m.autor === 'mentor')
     .slice(-MENSAJES_DE_CONTEXTO)
     .map((m) => ({ autor: m.autor, texto: m.texto.slice(0, 1500) }));
+}
+
+/** Ruta del paso de la sesión en curso, como origen del mentor cuando se abre desde el vídeo o una pista. */
+export const rutaSesion = (estado) => `/curso/${estado.cursoId}/sesion/${estado.sesion?.indice ?? 0}`;
+
+/** Texto del botón de volver según la pantalla desde la que se abrió el mentor. */
+const VOLVER_A = [
+  ['/curso/:cursoId/leccion/:leccionId', 'Volver a la lección'],
+  ['/curso/:cursoId/hoy', 'Volver a Hoy'],
+  ['/progreso', 'Volver a tu progreso'],
+  ['/perfil', 'Volver al perfil'],
+  ['/cursos', 'Volver a los cursos'],
+  // «¡Sesión completada!»: se ve aunque la sesión ya esté cerrada.
+  ['/curso/:cursoId/sesion/fin', 'Volver'],
+];
+
+/**
+ * Adónde lleva el botón de volver del mentor: { ruta, texto }, o null si no hay que mostrarlo.
+ * `contexto.origen` es la pantalla desde la que se abrió (botón flotante, vídeo o pista del mentor); desde la pestaña
+ * de la barra no hay origen. A una sesión solo se vuelve si sigue abierta, y al paso en el que va.
+ */
+export function volverDesdeMentor(contexto, estado) {
+  const origen = contexto?.origen;
+  if (!origen) return null;
+  const enSesion = coincide('/curso/:cursoId/sesion/:paso', origen);
+  if (enSesion && enSesion.paso !== 'fin') {
+    if (!estado.sesion) return null;
+    return { ruta: `/curso/${enSesion.cursoId}/sesion/${estado.sesion.indice}`, texto: 'Volver a la sesión' };
+  }
+  const destino = VOLVER_A.find(([patron]) => coincide(patron, origen));
+  return destino ? { ruta: origen, texto: destino[1] } : null;
 }

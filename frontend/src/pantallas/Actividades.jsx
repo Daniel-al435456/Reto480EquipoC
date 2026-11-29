@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { corregirRespuestaEscrita, mensajeProactivoMentor } from '../api/cliente.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { IconoMentor } from '../componentes/Iconos.jsx';
 import { Pato } from '../componentes/Pato.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { contextoIA, progresoIA } from '../api/mentor.js';
+import { actividadesGuardadas } from '../api/progreso.js';
+import { EnlaceMentor, useAbrirMentorDeLeccion } from '../componentes/EnlaceMentor.jsx';
 import { useEstado } from '../hooks/useEstado.jsx';
 import comun from './comun.module.css';
 import estilos from './Actividades.module.css';
@@ -17,14 +19,52 @@ const FALLOS_PARA_AYUDA = 2;
  * Seguimiento continuo: cada respuesta se registra como evento de aprendizaje.
  */
 export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, alSiguiente, alSalir, navegar }) {
-  const { estado, registrarEvento, anadirMensaje, completarLeccion, ponerContextoMentor } = useEstado();
-  const [indice, setIndice] = useState(0);
-  const [respuesta, setRespuesta] = useState(null);
-  const [resultado, setResultado] = useState(null);
+  const { estado, registrarEvento, anadirMensaje, completarLeccion, guardarActividades } = useEstado();
+  const abrirMentor = useAbrirMentorDeLeccion(navegar);
+  // Si el alumno fue al mentor y vuelve, sigue donde estaba (api/progreso.js, actividadesGuardadas).
+  const pasoSesion = numero - 1;
+  const [guardadas] = useState(() => actividadesGuardadas(estado, pasoSesion, leccion.id));
+  const [indice, setIndice] = useState(guardadas?.indice ?? 0);
+  const [respuesta, setRespuesta] = useState(guardadas?.respuesta ?? null);
+  const [resultado, setResultado] = useState(guardadas?.resultado ?? null);
   const [comprobando, setComprobando] = useState(false);
-  const [aciertos, setAciertos] = useState(0);
+  const [aciertos, setAciertos] = useState(guardadas?.aciertos ?? 0);
   const [pistaMentor, setPistaMentor] = useState(null);
-  const fallos = useRef(0);
+  const fallos = useRef(guardadas?.fallos ?? 0);
+  // Actividad en pantalla, para descartar una pista del mentor que llegue cuando el alumno ya ha pasado a otra.
+  const indiceActual = useRef(indice);
+  indiceActual.current = indice;
+
+  // Foco para el teclado y el lector de pantalla: al pasar de actividad, al enunciado nuevo; al terminar de comprobar,
+  // al botón si se había perdido (se desactiva mientras se corrige una respuesta escrita).
+  const enunciado = useRef(null);
+  const botonPrincipal = useRef(null);
+  const primeraActividad = useRef(true);
+  useEffect(() => {
+    if (primeraActividad.current) {
+      primeraActividad.current = false;
+      return;
+    }
+    enunciado.current?.focus();
+  }, [indice]);
+  useEffect(() => {
+    if (resultado && (!document.activeElement || document.activeElement === document.body)) botonPrincipal.current?.focus();
+  }, [resultado]);
+
+  useEffect(() => {
+    // La respuesta solo se guarda una vez comprobada: mientras escribe, no hace falta.
+    guardarActividades(pasoSesion, {
+      leccionId: leccion.id,
+      indice,
+      aciertos,
+      fallos: fallos.current,
+      resultado,
+      respuesta: resultado ? respuesta : null,
+    });
+    // Se guarda al cambiar de actividad, de aciertos o al comprobar (la respuesta y los fallos van con ellos). El paso y la
+    // lección no cambian: Sesion.jsx vuelve a montar esta pantalla en cada paso (key={indice}). La pista del mentor no se
+    // guarda: al volver, ya está en la conversación. La respuesta escrita se queda en el móvil hasta que termina la sesión.
+  }, [indice, aciertos, resultado]);
 
   const actividades = leccion.actividades;
   const terminado = indice >= actividades.length;
@@ -52,6 +92,7 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
     } else {
       fallos.current += 1;
       if (fallos.current === FALLOS_PARA_AYUDA && estado.mentorIA) {
+        const enActividad = indice;
         const texto = await mensajeProactivoMentor(leccion, {
           cursoId: estado.cursoId,
           ...contextoIA(estado),
@@ -59,7 +100,8 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
         });
         anadirMensaje({ autor: 'mentor', texto, proactivo: true });
         registrarEvento('mentor_proactivo', { leccionId: leccion.id, senal: 'fallos_repetidos' });
-        setPistaMentor(texto);
+        // La pista es de esta actividad: si ya ha pasado a otra, queda en la conversación con el mentor.
+        if (indiceActual.current === enActividad) setPistaMentor(texto);
       }
     }
   };
@@ -69,6 +111,7 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
     setIndice(nuevoIndice);
     setRespuesta(null);
     setResultado(null);
+    setPistaMentor(null);
     if (nuevoIndice >= actividades.length && cuentaComoLeccion && aciertos >= actividades.length - 1) {
       completarLeccion(leccion.id);
       registrarEvento('leccion_completada', { leccionId: leccion.id });
@@ -77,17 +120,28 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
 
   const progreso = { valor: numero, maximo: total, etiqueta: `Paso ${numero} de ${total} de la sesión` };
 
+  // El mentor solo se ofrece después de comprobar la respuesta (o al terminar), para que no la dé antes: el botón
+  // flotante se oculta en las actividades (componentes/BotonMentor.jsx).
+  const enlaceMentor = <EnlaceMentor leccion={leccion} navegar={navegar} />;
+
   if (terminado) {
     const superada = aciertos >= actividades.length - 1;
     return (
       <Pantalla
         antetitulo={leccion.titulo}
         titulo="Actividades terminadas"
+        // Si quedan más pasos, se puede dejar la sesión aquí; en el último, «Continuar» ya lleva al final.
+        alVolver={numero < total ? alSalir : undefined}
+        textoVolver="Salir de la sesión"
+        iconoVolver="cerrar"
         progreso={progreso}
         pie={
-          <Boton anchoCompleto onClick={alSiguiente}>
-            Continuar
-          </Boton>
+          <>
+            {enlaceMentor}
+            <Boton anchoCompleto onClick={alSiguiente}>
+              Continuar
+            </Boton>
+          </>
         }
       >
         <div className={superada ? comun.correcto : comun.aviso} role="status">
@@ -117,21 +171,32 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
       iconoVolver="cerrar"
       progreso={progreso}
       pie={
-        resultado ? (
-          <Boton anchoCompleto onClick={siguienteActividad}>
-            {indice === actividades.length - 1 ? 'Terminar' : 'Siguiente actividad'}
+        // Siempre el mismo botón (cambia su texto): así no pierde el foco del teclado al comprobar.
+        <>
+          {resultado && enlaceMentor}
+          <Boton
+            ref={botonPrincipal}
+            anchoCompleto
+            disabled={!resultado && (!puedeComprobar || comprobando)}
+            onClick={resultado ? siguienteActividad : comprobar}
+          >
+            {resultado
+              ? indice === actividades.length - 1
+                ? 'Terminar'
+                : 'Siguiente actividad'
+              : comprobando
+                ? 'Comprobando…'
+                : 'Comprobar'}
           </Boton>
-        ) : (
-          <Boton anchoCompleto disabled={!puedeComprobar || comprobando} onClick={comprobar}>
-            {comprobando ? 'Comprobando…' : 'Comprobar'}
-          </Boton>
-        )
+        </>
       }
     >
       {actividad.tipo === 'vf' ? (
         <fieldset className={comun.grupo} key={actividad.id} disabled={Boolean(resultado)}>
           <legend className="visualmente-oculto">¿Verdadero o falso?</legend>
-          <p className={estilos.enunciado}>{actividad.enunciado}</p>
+          <p ref={enunciado} tabIndex={-1} className={estilos.enunciado}>
+            {actividad.enunciado}
+          </p>
           <div className={estilos.dosColumnas}>
             {[
               { valor: true, texto: 'Verdadero' },
@@ -151,7 +216,7 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
         </fieldset>
       ) : (
         <div className={comun.grupo} key={actividad.id}>
-          <label htmlFor={`respuesta-${actividad.id}`} className={estilos.enunciado}>
+          <label ref={enunciado} tabIndex={-1} htmlFor={`respuesta-${actividad.id}`} className={estilos.enunciado}>
             {actividad.enunciado}
           </label>
           <input
@@ -212,10 +277,7 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
               <button
                 type="button"
                 className={estilos.botonPista}
-                onClick={() => {
-                  ponerContextoMentor({ leccionId: leccion.id, titulo: leccion.titulo });
-                  navegar('/mentor');
-                }}
+                onClick={() => abrirMentor(leccion)}
               >
                 Hablar con el mentor
               </button>

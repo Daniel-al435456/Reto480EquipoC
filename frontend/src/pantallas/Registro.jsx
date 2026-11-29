@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { guardarContrasenaAlta } from '../api/altaPendiente.js';
+import { contrasenaAlta, correccionAlta, guardarContrasenaAlta, pedirCorreccionAlta } from '../api/altaPendiente.js';
 import { usaBackend } from '../api/cliente.js';
-import { EMAIL_VALIDO, errorContrasena, resumirContrasena } from '../api/cuenta.js';
+import { datosInicialesRegistro, EMAIL_VALIDO, errorContrasena, resumirContrasena } from '../api/cuenta.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { Campo } from '../componentes/Campo.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
@@ -19,8 +19,11 @@ export const PASOS_ALTA = 4;
  */
 export function Registro({ navegar }) {
   const { estado, crearCuenta, registrarEvento } = useEstado();
-  const [datos, setDatos] = useState({ empresa: '', nombre: '', apellidos: '', email: '', contrasena: '', puesto: '' });
-  const [acepta, setAcepta] = useState(false);
+  // Al volver con el alta a medias, el formulario recupera lo que escribió el alumno para corregirlo.
+  const [origen] = useState(correccionAlta);
+  const [inicio] = useState(() => datosInicialesRegistro(estado, contrasenaAlta(), origen));
+  const [datos, setDatos] = useState(inicio.datos);
+  const [acepta, setAcepta] = useState(inicio.acepta);
   const [errores, setErrores] = useState({});
   const [enviando, setEnviando] = useState(false);
   const cambiar = (clave) => (valor) => {
@@ -49,16 +52,21 @@ export function Registro({ navegar }) {
       return;
     }
     setEnviando(true);
-    if (usaBackend) guardarContrasenaAlta(datos.contrasena);
-    crearCuenta({
+    // En memoria hasta terminar el alta: con backend, para crear la cuenta en el paso 4; en los dos modos, para
+    // rellenar el campo si el alumno vuelve a este paso.
+    guardarContrasenaAlta(datos.contrasena);
+    pedirCorreccionAlta(null);
+    const cuenta = {
       empresa: datos.empresa.trim(),
       nombre: datos.nombre.trim(),
       apellidos: datos.apellidos.trim(),
       email: datos.email.trim().toLowerCase(),
       puesto: datos.puesto.trim(),
       ...(usaBackend ? {} : { hashContrasena: await resumirContrasena(datos.contrasena) }),
-    });
-    registrarEvento('cuenta_creada');
+    };
+    // Una cuenta nueva empieza de cero; al corregir el paso 1, se conserva lo que ya hizo en el alta.
+    crearCuenta(cuenta, { corrigiendo: inicio.corrigiendo });
+    if (!inicio.corrigiendo) registrarEvento('cuenta_creada');
     navegar('/edad');
   };
 
@@ -66,11 +74,15 @@ export function Registro({ navegar }) {
     <Pantalla
       titulo="Crea tu cuenta"
       subtitulo="Tu empresa te da acceso a todo el catálogo de 480 Academy."
-      alVolver={() => navegar('/bienvenida')}
+      // Al corregir, vuelve a la pantalla del alta desde la que vino; si no, a la bienvenida.
+      alVolver={() => {
+        pedirCorreccionAlta(null);
+        navegar(inicio.corrigiendo ? origen : '/bienvenida');
+      }}
       progreso={{ valor: 1, maximo: PASOS_ALTA, etiqueta: `Paso 1 de ${PASOS_ALTA}` }}
     >
-      {!usaBackend && estado.cuenta && (
-        <p className={comun.aviso}>Ya hay una cuenta en este dispositivo. Si creas otra, sustituirá a la anterior.</p>
+      {!usaBackend && estado.cuenta && estado.altaCompleta && !inicio.corrigiendo && (
+        <p className={comun.aviso}>Ya hay una cuenta en este móvil. Si creas otra, se borrarán sus datos y su progreso.</p>
       )}
       <form className={comun.grupo} onSubmit={enviar} noValidate>
         <Campo
@@ -139,7 +151,7 @@ export function Registro({ navegar }) {
         {errores.acepta && <p className={comun.secundario} style={{ color: 'var(--color-error)', fontWeight: 600 }}>{errores.acepta}</p>}
 
         <Boton anchoCompleto type="submit" disabled={enviando}>
-          Crear cuenta
+          {inicio.corrigiendo ? 'Continuar' : 'Crear cuenta'}
         </Boton>
       </form>
 

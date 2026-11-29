@@ -281,6 +281,27 @@ describe('qué cambio queda pendiente tras cada acción del estudio', () => {
     assert.deepEqual(terminada.pendientes[3], { id: 'p4', accion: 'terminar', sesion: 'local-1', estado: 'abandonada' });
   });
 
+  it('empezar una sesión con otra a medias cierra la anterior como abandonada antes de crear la nueva', () => {
+    const plan = { pasos: [{ tipo: 'video', leccionId: 'b' }, { tipo: 'actividades', leccionId: 'b' }], minutos: 7 };
+    const aMedias = { ...base, sesion: { pasos: [], indice: 1, idLocal: 'local-1' } };
+    const nueva = estadoAlEmpezarSesion(aMedias, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.equal(nueva.sesion.idLocal, 'local-2');
+    assert.deepEqual(
+      nueva.pendientes.map((p) => [p.id, p.accion, p.sesion, p.estado]),
+      [
+        ['p1', 'terminar', 'local-1', 'abandonada'],
+        ['p2', 'crearSesion', 'local-2', undefined],
+      ],
+    );
+    // Sin sesión en el servidor, solo se sustituye la sesión del móvil.
+    const sinCuenta = estadoAlEmpezarSesion({ ...aMedias, token: null }, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.equal(sinCuenta.sesion.idLocal, 'local-2');
+    assert.deepEqual(sinCuenta.pendientes, []);
+    // Una sesión de antes de guardarse en el servidor (sin idLocal) no se envía.
+    const antigua = estadoAlEmpezarSesion({ ...base, sesion: { pasos: [], indice: 0 } }, { minutos: 10, audio: true }, plan, 'local-2', 'p2', 'p1');
+    assert.deepEqual(antigua.pendientes.map((p) => p.accion), ['crearSesion']);
+  });
+
   it('una sesión de antes de guardarse en el servidor (sin idLocal) no envía nada al terminar ni al completar', () => {
     const antigua = { ...base, sesion: { pasos: [], indice: 0 } };
     assert.deepEqual(estadoAlCompletarLeccion(antigua, 'a', 'p1').pendientes, []);

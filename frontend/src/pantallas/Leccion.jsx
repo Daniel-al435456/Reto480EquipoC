@@ -35,6 +35,8 @@ export function Leccion({ cursoId, leccionId, navegar }) {
 
   const empezar = (soloActividades) => {
     const plan = planificarLeccion(leccion, { audio, soloActividades });
+    // Si había una sesión a medias, empezarSesion la cierra como abandonada (api/progreso.js).
+    if (estado.sesion) registrarEvento('sesion_abandonada', { cursoId, paso: estado.sesion.indice });
     empezarSesion({ ...estado.modo, audio }, plan);
     registrarEvento('leccion_elegida', { cursoId, leccionId, soloActividades, repaso });
     navegar(`/curso/${cursoId}/sesion/0`);

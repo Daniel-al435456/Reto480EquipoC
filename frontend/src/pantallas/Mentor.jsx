@@ -5,7 +5,7 @@ import { IconoCerrar, IconoEnviar, IconoMentor } from '../componentes/Iconos.jsx
 import { Pato } from '../componentes/Pato.jsx';
 import { TextoTecleado } from '../componentes/TextoTecleado.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
-import { contextoIA, historialIA, progresoIA } from '../api/mentor.js';
+import { contextoIA, historialIA, progresoIA, volverDesdeMentor } from '../api/mentor.js';
 import { useEstado } from '../hooks/useEstado.jsx';
 import comun from './comun.module.css';
 import estilos from './Mentor.module.css';
@@ -94,16 +94,13 @@ export function Mentor({ navegar }) {
     setEsperando(false);
   };
 
-  const volverSesion =
-    estado.sesion && estado.cursoId
-      ? () => navegar(`/curso/${estado.cursoId}/sesion/${estado.sesion.indice}`)
-      : contexto && estado.cursoId
-        ? () => navegar(`/curso/${estado.cursoId}/leccion/${contexto.leccionId}`)
-        : undefined;
+  // Vuelve a la pantalla desde la que se abrió; desde la pestaña de la barra no hay botón (api/mentor.js).
+  const volver = volverDesdeMentor(contexto, estado);
+  const alVolver = volver ? () => navegar(volver.ruta) : undefined;
 
   if (!estado.mentorIA) {
     return (
-      <Pantalla titulo="Mentor" icono={<IconoMentor tamano={22} />} alVolver={volverSesion}>
+      <Pantalla titulo="Mentor" icono={<IconoMentor tamano={22} />} alVolver={alVolver} textoVolver={volver?.texto}>
         <div className={comun.tarjeta}>
           <h2>Has desactivado el mentor con IA</h2>
           <p className={comun.medio}>
@@ -130,10 +127,10 @@ export function Mentor({ navegar }) {
       titulo="Mentor"
       subtitulo="Responde con el contenido de tu curso"
       icono={<IconoMentor tamano={22} />}
-      alVolver={volverSesion}
-      textoVolver={estado.sesion ? 'Volver a la sesión' : 'Volver a la lección'}
+      alVolver={alVolver}
+      textoVolver={volver?.texto}
     >
-      {contexto && (
+      {contexto?.leccionId && (
         <div className={estilos.contexto}>
           <span>
             Hablando de: <strong>{contexto.titulo}</strong>
@@ -141,7 +138,8 @@ export function Mentor({ navegar }) {
           <button
             type="button"
             className={estilos.quitarContexto}
-            onClick={() => ponerContextoMentor(null)}
+            // Deja de hablar de la lección, pero se sigue pudiendo volver a donde estaba.
+            onClick={() => ponerContextoMentor(contexto.origen ? { origen: contexto.origen } : null)}
             aria-label={`Dejar de hablar de ${contexto.titulo} y preguntar sobre cualquier tema`}
           >
             <IconoCerrar tamano={16} />

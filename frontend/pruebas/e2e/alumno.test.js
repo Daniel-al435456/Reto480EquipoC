@@ -971,3 +971,91 @@ describe('progreso en el servidor', () => {
     await contexto.close();
   });
 });
+
+describe('sesión a medias y volver desde el mentor', () => {
+  const curso = cursos[0].id;
+  const barra = (pagina, seccion) =>
+    pagina.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: seccion });
+  const enviadas = (servidorCuentas, metodo, ruta) =>
+    servidorCuentas.peticiones.filter((p) => p.metodo === metodo && p.ruta === ruta);
+
+  /** Alta, curso y test hechos: el alumno está en el resultado del test. */
+  async function preparar() {
+    const movil = await abrir();
+    await completarAlta(movil.pagina);
+    await movil.pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await hacerTest(movil.pagina);
+    return movil;
+  }
+
+  it('tras salir de una sesión por la barra, Hoy ofrece continuarla, y empezar otra la cierra como abandonada', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await preparar();
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/0`, curso);
+    // Pasa del vídeo a las actividades: está en el paso 2 de 2.
+    await boton(pagina, 'Continuar con las actividades').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+
+    // Abre el mentor desde la sesión y se va por la barra.
+    await pagina.getByRole('button', { name: /^Preguntar al mentor sobre/ }).click();
+    await boton(pagina, 'Volver a la sesión').waitFor();
+    await barra(pagina, 'Hoy').click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByText(/paso 2 de 2/).waitFor();
+    await boton(pagina, 'Continuar la sesión').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+
+    // Vuelve a salir por la barra y empieza otra sesión: la anterior se cierra como abandonada en el servidor.
+    await pagina.getByRole('button', { name: /^Preguntar al mentor sobre/ }).click();
+    await barra(pagina, 'Hoy').click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByRole('button', { name: /^Empezar otra/ }).click();
+    await esperarCondicion(() => enviadas(servidorCuentas, 'POST', '/api/sesiones').length === 2);
+    await esperarCondicion(() =>
+      enviadas(servidorCuentas, 'POST', '/api/eventos').some((p) => p.cuerpo.tipo === 'sesion_abandonada'),
+    );
+    const abandono = enviadas(servidorCuentas, 'POST', '/api/eventos').find((p) => p.cuerpo.tipo === 'sesion_abandonada');
+    assert.deepEqual(abandono.cuerpo.detalles, { cursoId: curso, paso: 1 });
+    assert.deepEqual(enviadas(servidorCuentas, 'PATCH', '/api/sesiones/1').map((p) => p.cuerpo), [{ estado: 'abandonada' }]);
+    const orden = servidorCuentas.peticiones.filter((p) => p.ruta.startsWith('/api/sesiones')).map((p) => `${p.metodo} ${p.ruta}`);
+    assert.deepEqual(orden, ['POST /api/sesiones', 'PATCH /api/sesiones/1', 'POST /api/sesiones']);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('el mentor vuelve a la pantalla de la que se abrió, y no a una sesión que el alumno ya dejó', async () => {
+    const { contexto, pagina, errores } = await preparar();
+
+    // Desde Progreso, con el botón flotante.
+    await pagina.goto(servidor.url + '#/progreso');
+    await boton(pagina, 'Abrir el mentor').click();
+    await boton(pagina, 'Volver a tu progreso').click();
+    await pagina.waitForFunction(() => location.hash === '#/progreso');
+
+    // Desde una lección, también después de dejar de hablar de ella.
+    const leccion = cursos[0].lecciones[1];
+    await pagina.goto(servidor.url + `#/curso/${curso}/leccion/${leccion.id}`);
+    await pagina.getByRole('button', { name: `Preguntar al mentor sobre ${leccion.titulo}` }).click();
+    await pagina.getByRole('button', { name: /^Dejar de hablar de/ }).click();
+    await boton(pagina, 'Volver a la lección').click();
+    await pagina.waitForFunction((ruta) => location.hash === `#${ruta}`, `/curso/${curso}/leccion/${leccion.id}`);
+
+    // Deja una sesión por la barra: desde Progreso, el mentor vuelve a Progreso, no a la sesión.
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await pagina.getByRole('button', { name: /^Preguntar al mentor sobre/ }).click();
+    await barra(pagina, 'Progreso').click();
+    await boton(pagina, 'Abrir el mentor').click();
+    await boton(pagina, 'Volver a tu progreso').waitFor();
+    assert.equal(await boton(pagina, 'Volver a la sesión').count(), 0);
+
+    // Desde la pestaña del mentor no hay botón de volver.
+    await barra(pagina, 'Hoy').click();
+    await barra(pagina, 'Mentor').click();
+    await pagina.getByRole('heading', { name: 'Mentor' }).waitFor();
+    assert.equal(await pagina.locator('header button[aria-label^="Volver"]').count(), 0);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});

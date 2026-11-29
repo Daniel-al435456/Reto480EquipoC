@@ -170,7 +170,8 @@ export function accionesDeEstudio(setEstado) {
     /** El alumno decide estudiar (o volver a saltarse) un tema que el test marcó como dominado. */
     estudiarIgualmente: (leccionId, estudiar) =>
       setEstado((e) => estadoTrasDominio(e, leccionId, estudiar, nuevoId())),
-    empezarSesion: (modo, plan) => setEstado((e) => estadoAlEmpezarSesion(e, modo, plan, nuevoId(), nuevoId())),
+    empezarSesion: (modo, plan) =>
+      setEstado((e) => estadoAlEmpezarSesion(e, modo, plan, nuevoId(), nuevoId(), nuevoId())),
     /** estadoSesion: 'completada' o 'abandonada'. */
     terminarSesion: (estadoSesion = 'completada') =>
       setEstado((e) => estadoAlTerminarSesion(e, estadoSesion, nuevoId())),

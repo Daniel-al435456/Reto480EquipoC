@@ -172,10 +172,14 @@ export function estadoTrasDominio(estado, leccionId, estudiar, id) {
   return conPendiente({ ...estado, dominio }, { accion: 'dominio', cursoId: estado.cursoId, leccionId, estudiar }, id);
 }
 
-/** Empieza una sesión de estudio. `idLocal` la identifica en el móvil hasta que el servidor le dé su id. */
-export function estadoAlEmpezarSesion(estado, modo, plan, idLocal, id) {
+/**
+ * Empieza una sesión de estudio. `idLocal` la identifica en el móvil hasta que el servidor le dé su id. Si había otra a
+ * medias (el alumno salió por la barra), antes se cierra como abandonada, con el cambio pendiente `idAbandono`.
+ */
+export function estadoAlEmpezarSesion(estado, modo, plan, idLocal, id, idAbandono) {
   const { minutos, audio } = modo;
-  const siguiente = { ...estado, modo, sesion: { ...plan, indice: 0, idLocal } };
+  const previo = estado.sesion ? estadoAlTerminarSesion(estado, 'abandonada', idAbandono) : estado;
+  const siguiente = { ...previo, modo, sesion: { ...plan, indice: 0, idLocal } };
   const lecciones = leccionesDelPlan(plan);
   const cambio = { accion: 'crearSesion', sesion: idLocal, cursoId: estado.cursoId, minutos, audio, lecciones };
   return conPendiente(siguiente, cambio, id);

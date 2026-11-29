@@ -9,7 +9,9 @@ import {
   palabra,
   PERSONALIDADES,
   progresoIA,
+  rutaSesion,
   TRATAMIENTOS,
+  volverDesdeMentor,
 } from '../../src/api/mentor.js';
 
 describe('mentor', () => {
@@ -56,5 +58,51 @@ describe('mentor', () => {
     assert.equal(historial.length, MENSAJES_DE_CONTEXTO);
     assert.deepEqual(historial.at(-1), { autor: 'mentor', texto: 'm11' });
     assert.deepEqual(Object.keys(historial[0]).sort(), ['autor', 'texto']);
+  });
+});
+
+describe('volver desde el mentor', () => {
+  const curso = 'python-desde-cero';
+  const sesion = { pasos: [{}, {}, {}], indice: 2, idLocal: 'local-1' };
+
+  it('abierto desde una sesión que sigue abierta, vuelve al paso en el que va', () => {
+    const contexto = { leccionId: 'a', titulo: 'A', origen: `/curso/${curso}/sesion/1` };
+    assert.deepEqual(volverDesdeMentor(contexto, { sesion }), { ruta: `/curso/${curso}/sesion/2`, texto: 'Volver a la sesión' });
+    // También después de dejar de hablar de la lección: el origen se conserva.
+    assert.deepEqual(volverDesdeMentor({ origen: `/curso/${curso}/sesion/1` }, { sesion }).texto, 'Volver a la sesión');
+  });
+
+  it('si la sesión ya no está abierta, no ofrece volver a ella', () => {
+    assert.equal(volverDesdeMentor({ origen: `/curso/${curso}/sesion/1` }, { sesion: null }), null);
+  });
+
+  it('abierto desde una lección, vuelve a la lección', () => {
+    const origen = `/curso/${curso}/leccion/a`;
+    assert.deepEqual(volverDesdeMentor({ leccionId: 'a', titulo: 'A', origen }, { sesion: null }), {
+      ruta: origen,
+      texto: 'Volver a la lección',
+    });
+  });
+
+  it('abierto desde Hoy, Progreso o Perfil, vuelve a esa pantalla aunque haya una sesión a medias', () => {
+    assert.deepEqual(volverDesdeMentor({ origen: `/curso/${curso}/hoy` }, { sesion }), { ruta: `/curso/${curso}/hoy`, texto: 'Volver a Hoy' });
+    assert.deepEqual(volverDesdeMentor({ origen: '/progreso' }, { sesion }), { ruta: '/progreso', texto: 'Volver a tu progreso' });
+    assert.deepEqual(volverDesdeMentor({ origen: '/perfil' }, { sesion }), { ruta: '/perfil', texto: 'Volver al perfil' });
+    assert.deepEqual(volverDesdeMentor({ origen: '/cursos' }, { sesion: null }), { ruta: '/cursos', texto: 'Volver a los cursos' });
+  });
+
+  it('abierto desde «¡Sesión completada!», vuelve a esa pantalla aunque la sesión ya esté cerrada', () => {
+    const origen = `/curso/${curso}/sesion/fin`;
+    assert.deepEqual(volverDesdeMentor({ origen }, { sesion: null }), { ruta: origen, texto: 'Volver' });
+  });
+
+  it('la ruta del paso en curso, como origen desde el vídeo o una pista del mentor', () => {
+    assert.equal(rutaSesion({ cursoId: curso, sesion }), `/curso/${curso}/sesion/2`);
+  });
+
+  it('abierto desde la barra (sin origen) o desde el propio mentor, no hay botón de volver', () => {
+    assert.equal(volverDesdeMentor(null, { sesion }), null);
+    assert.equal(volverDesdeMentor({ leccionId: 'a', titulo: 'A' }, { sesion }), null);
+    assert.equal(volverDesdeMentor({ origen: '/mentor' }, { sesion }), null);
   });
 });

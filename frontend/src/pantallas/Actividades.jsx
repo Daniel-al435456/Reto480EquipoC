@@ -4,7 +4,7 @@ import { Boton } from '../componentes/Boton.jsx';
 import { IconoMentor } from '../componentes/Iconos.jsx';
 import { Pato } from '../componentes/Pato.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
-import { contextoIA, progresoIA } from '../api/mentor.js';
+import { contextoIA, progresoIA, rutaSesion } from '../api/mentor.js';
 import { useEstado } from '../hooks/useEstado.jsx';
 import comun from './comun.module.css';
 import estilos from './Actividades.module.css';
@@ -213,7 +213,7 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
                 type="button"
                 className={estilos.botonPista}
                 onClick={() => {
-                  ponerContextoMentor({ leccionId: leccion.id, titulo: leccion.titulo });
+                  ponerContextoMentor({ leccionId: leccion.id, titulo: leccion.titulo, origen: rutaSesion(estado) });
                   navegar('/mentor');
                 }}
               >

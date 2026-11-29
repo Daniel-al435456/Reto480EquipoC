@@ -56,7 +56,8 @@ export function BotonMentor({ ruta, navegar }) {
 
   const leccion = leccionActual(ruta, estado, curso);
   const abrir = () => {
-    ponerContextoMentor(leccion ? { leccionId: leccion.id, titulo: leccion.titulo } : null);
+    // origen: la pantalla a la que vuelve el mentor (volverDesdeMentor en api/mentor.js).
+    ponerContextoMentor({ ...(leccion ? { leccionId: leccion.id, titulo: leccion.titulo } : {}), origen: ruta });
     navegar('/mentor');
   };
 

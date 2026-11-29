@@ -134,7 +134,7 @@ describe('modo local, sin backend', () => {
 
     await boton(pagina, 'Volver').click();
     await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
-    assert.equal(await pagina.getByText(/Ya hay una cuenta en este dispositivo/).count(), 0);
+    assert.equal(await pagina.getByText(/Ya hay una cuenta en este móvil/).count(), 0);
     assert.equal(await pagina.getByLabel('Apellidos').inputValue(), 'García Pérez');
     assert.equal(await pagina.getByLabel('Contraseña', { exact: true }).inputValue(), 'clave1234');
     await boton(pagina, 'Continuar').click();
@@ -157,6 +157,87 @@ describe('modo local, sin backend', () => {
     assert.ok(!guardado.includes('clave1234'), 'La contraseña no se guarda en el móvil.');
     const eventos = await pagina.evaluate(() => JSON.parse(localStorage.getItem('reto480-estado-v5')).eventos);
     assert.equal(eventos.filter((e) => e.tipo === 'cuenta_creada').length, 1);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+  it('crear otra cuenta en el mismo móvil empieza de cero: pide la fecha y el consentimiento y no hereda nada', async () => {
+    const contexto = await navegador.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    await pagina.goto(servidor.url);
+    const crear = async (nombre, email) => {
+      await pagina.getByLabel('Empresa').fill('Acme Formación');
+      await pagina.getByLabel('Nombre', { exact: true }).fill(nombre);
+      await pagina.getByLabel('Apellidos').fill('García');
+      await pagina.getByLabel('Correo electrónico').fill(email);
+      await pagina.getByLabel('Contraseña', { exact: true }).fill('clave1234');
+      await pagina.getByLabel(/política de privacidad/).check();
+      await boton(pagina, 'Crear cuenta').last().click();
+      await pagina.getByText('¿Cuándo naciste?').waitFor();
+    };
+    // Una adulta completa el alta, elige curso y cierra sesión.
+    await boton(pagina, 'Crear cuenta').click();
+    await crear('Ana', 'ana@acme.es');
+    await pagina.getByLabel('Fecha de nacimiento').fill('1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await pagina.goto(servidor.url + '#/perfil');
+    await boton(pagina, 'Cerrar sesión').click();
+
+    // En el mismo móvil, un menor de 12 años crea otra cuenta: tiene que indicar su fecha y pedir el consentimiento.
+    await boton(pagina, 'Crear otra cuenta').click();
+    await pagina.getByText('Ya hay una cuenta en este móvil. Si creas otra, se borrarán sus datos y su progreso.').waitFor();
+    await crear('Bruno', 'bruno@acme.es');
+    const hace12 = new Date(Date.now() - 12 * 365.25 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await pagina.getByLabel('Fecha de nacimiento').fill(hace12);
+    await boton(pagina, 'Continuar').click();
+    await pagina.waitForFunction(() => location.hash === '#/consentimiento');
+    const estado = await pagina.evaluate(() => JSON.parse(localStorage.getItem('reto480-estado-v5')));
+    assert.equal(estado.cuenta.email, 'bruno@acme.es');
+    assert.equal(estado.cursoId, null);
+    assert.equal(estado.altaCompleta, false);
+    assert.ok(!estado.eventos.some((e) => e.tipo === 'curso_abierto'), 'No hereda los eventos de la cuenta anterior.');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+  it('un menor de 14 años que corrige el paso 1 conserva el consentimiento de su familia', async () => {
+    const contexto = await navegador.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    await pagina.goto(servidor.url);
+    await boton(pagina, 'Crear cuenta').click();
+    await pagina.getByLabel('Empresa').fill('Acme Formación');
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Bruno');
+    await pagina.getByLabel('Apellidos').fill('García');
+    await pagina.getByLabel('Correo electrónico').fill('bruno@acme.es');
+    await pagina.getByLabel('Contraseña', { exact: true }).fill('clave1234');
+    await pagina.getByLabel(/política de privacidad/).check();
+    await boton(pagina, 'Crear cuenta').last().click();
+    const hace12 = new Date(Date.now() - 12 * 365.25 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await pagina.getByLabel('Fecha de nacimiento').fill(hace12);
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByLabel('Correo de tu madre, padre o tutor legal').fill('familia@correo.es');
+    await pagina.getByLabel(/da su consentimiento/).check();
+    await boton(pagina, 'Continuar').click();
+    await pagina.waitForFunction(() => location.hash === '#/alias');
+
+    // Vuelve hasta el paso 1, corrige el nombre y sigue: no le vuelve a pedir el consentimiento.
+    await boton(pagina, 'Volver').click(); // alias → consentimiento
+    await boton(pagina, 'Volver').click(); // consentimiento → fecha de nacimiento
+    await boton(pagina, 'Volver').click(); // fecha de nacimiento → paso 1
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Bruno Luis');
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+    await boton(pagina, 'Continuar').click();
+    await pagina.waitForFunction(() => location.hash === '#/alias');
+    const estado = await pagina.evaluate(() => JSON.parse(localStorage.getItem('reto480-estado-v5')));
+    assert.equal(estado.cuenta.nombre, 'Bruno Luis');
+    assert.ok(estado.consentimientoFamilia, 'Se conserva el consentimiento de la familia.');
+    assert.equal(estado.fechaNacimiento, hace12);
     assert.deepEqual(errores, []);
     await contexto.close();
   });

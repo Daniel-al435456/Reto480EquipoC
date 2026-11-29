@@ -48,12 +48,15 @@ export function accionesDeSesion({ estadoActual, setEstado, inicial }) {
   return {
     caducarSesion,
 
-    /** Sesión abierta en el servidor (alta o inicio de sesión). Guarda el progreso de la cuenta anterior, si era otra. */
-    entrarConServidor: ({ token, perfil }) => {
+    /**
+     * Sesión abierta en el servidor: al terminar el alta (`{ alta: true }`) o al iniciar sesión. Guarda el progreso de
+     * la cuenta anterior, si era otra.
+     */
+    entrarConServidor: ({ token, perfil }, { alta = false } = {}) => {
       olvidarContrasenaAlta();
       setEstado((e) => {
         if (e.cuenta?.email && e.cuenta.email !== perfil.email) guardarProgreso(e);
-        return estadoAlEntrar(e, { token, perfil }, leerProgreso(perfil), inicial);
+        return estadoAlEntrar(e, { token, perfil }, leerProgreso(perfil), inicial, { alta });
       });
     },
 

@@ -84,12 +84,13 @@ export function aplicarCambiosPerfil(estado, cambios) {
 
 /**
  * Estado al entrar con una cuenta del servidor (alta o inicio de sesión). `inicial` es el estado de una app recién
- * instalada. Se conservan los ajustes del dispositivo; el progreso es el que ya había en el móvil si es la misma
- * cuenta (al terminar el alta) o el guardado para esa cuenta (`progresoGuardado`).
+ * instalada. Se conservan los ajustes del dispositivo. El progreso es el que ya había en el móvil al terminar el alta
+ * (`alta`) de esa misma cuenta, y si no, el guardado para esa cuenta (`progresoGuardado`). Al iniciar sesión con el
+ * correo de un alta a medias (quien olvidó que ya tenía cuenta), manda el guardado: el del alta está vacío.
  */
-export function estadoAlEntrar(estado, { token, perfil }, progresoGuardado, inicial) {
+export function estadoAlEntrar(estado, { token, perfil }, progresoGuardado, inicial, { alta = false } = {}) {
   const mismaCuenta = estado.cuenta?.email === perfil.email;
-  const progreso = mismaCuenta ? progresoDe(estado) : progresoGuardado;
+  const progreso = alta && mismaCuenta ? progresoDe(estado) : progresoGuardado;
   return { ...inicial, ajustes: estado.ajustes, ...progreso, ...estadoDesdePerfil(perfil), token, cuentaConocida: true };
 }
 
@@ -99,6 +100,16 @@ export function estadoAlEntrar(estado, { token, perfil }, progresoGuardado, inic
  */
 export function estadoAlSalir(estado, inicial, cambios = {}) {
   return { ...inicial, ajustes: estado.ajustes, cuentaConocida: estado.cuentaConocida, ...cambios };
+}
+
+/**
+ * Estado al terminar el paso 1 del alta. Una cuenta nueva empieza de cero, como al salir de una cuenta: sin la fecha de
+ * nacimiento, el consentimiento, el alias ni el progreso de otra cuenta del móvil (sin backend, la anterior se
+ * sustituye). Al corregir el paso 1 con el alta a medias (`corrigiendo`), solo cambian los datos de la cuenta.
+ */
+export function estadoConCuentaNueva(estado, cuenta, inicial, { corrigiendo = false } = {}) {
+  const base = corrigiendo ? estado : estadoAlSalir(estado, inicial);
+  return { ...base, cuenta, sesionIniciada: true };
 }
 
 /** El progreso del estado, para guardarlo aparte con la cuenta a la que pertenece. */

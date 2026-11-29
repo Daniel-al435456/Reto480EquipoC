@@ -1125,6 +1125,36 @@ describe('alta: volver desde la fecha de nacimiento', () => {
     await contexto.close();
   });
 
+  it('quien llega al registro para crear una cuenta lo encuentra vacío, aunque antes se dejara una corrección a medias', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    servidorCuentas.crear({
+      empresa: 'Acme Formación',
+      nombre: 'Pablo',
+      apellidos: 'Ruiz',
+      email: 'lucia@acme.es',
+      contrasena: 'pablo1234',
+      fechaNacimiento: '1985-02-03',
+      alias: 'Zorro7',
+    });
+    await crearCuenta(pagina);
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    // Va a cambiar el correo, se arrepiente y vuelve sin enviar el paso 1.
+    await boton(pagina, 'Cambiar el correo').click();
+    await boton(pagina, 'Volver').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    // Elige iniciar sesión y, desde ahí, crear una cuenta: empieza vacío, sin los datos ni la contraseña de antes.
+    await boton(pagina, 'Iniciar sesión').click();
+    await pagina.getByRole('link', { name: 'Crea una' }).click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await valor(pagina, 'Nombre'), '');
+    assert.equal(await valor(pagina, 'Contraseña'), '');
+    await boton(pagina, 'Crear cuenta').waitFor();
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
   it('si la app se recargó, al volver al paso 1 pide otra vez la contraseña', async () => {
     const { contexto, pagina, errores } = await abrir();
     await crearCuenta(pagina);

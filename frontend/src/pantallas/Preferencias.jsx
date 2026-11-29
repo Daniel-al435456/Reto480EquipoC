@@ -50,7 +50,7 @@ export function Preferencias({ navegar }) {
       setEnviando(true);
       setError('');
       try {
-        entrarConServidor(await crearCuentaServidor(cuerpoAlta(estado, clave)));
+        entrarConServidor(await crearCuentaServidor(cuerpoAlta(estado, clave)), { alta: true });
       } catch (fallo) {
         setError(mensajeDeError(fallo));
         setCorreoRegistrado(fallo.codigo === 'email_registrado');

@@ -1,4 +1,4 @@
-import { olvidarContrasenaAlta } from '../api/altaPendiente.js';
+import { empezarCuentaNueva } from '../api/altaPendiente.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { Orbita } from '../componentes/Orbita.jsx';
 import { PieLegal } from '../componentes/PieLegal.jsx';
@@ -39,14 +39,20 @@ export function Bienvenida({ navegar }) {
 
       <div className={estilos.acciones}>
         {/* Crear una cuenta empieza siempre de cero: sin los datos ni la contraseña de un alta a medias. */}
-        <Boton anchoCompleto onClick={() => navegar(tieneCuenta ? '/entrar' : '/registro')}>
+        <Boton
+          anchoCompleto
+          onClick={() => {
+            if (!tieneCuenta) empezarCuentaNueva();
+            navegar(tieneCuenta ? '/entrar' : '/registro');
+          }}
+        >
           {tieneCuenta ? 'Iniciar sesión' : 'Crear cuenta'}
         </Boton>
         <Boton
           anchoCompleto
           variante="secundario"
           onClick={() => {
-            if (tieneCuenta) olvidarContrasenaAlta();
+            if (tieneCuenta) empezarCuentaNueva();
             navegar(tieneCuenta ? '/registro' : '/entrar');
           }}
         >

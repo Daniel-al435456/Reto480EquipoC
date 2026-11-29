@@ -56,14 +56,16 @@ export function Registro({ navegar }) {
     // rellenar el campo si el alumno vuelve a este paso.
     guardarContrasenaAlta(datos.contrasena);
     pedirCorreccionAlta(null);
-    crearCuenta({
+    const cuenta = {
       empresa: datos.empresa.trim(),
       nombre: datos.nombre.trim(),
       apellidos: datos.apellidos.trim(),
       email: datos.email.trim().toLowerCase(),
       puesto: datos.puesto.trim(),
       ...(usaBackend ? {} : { hashContrasena: await resumirContrasena(datos.contrasena) }),
-    });
+    };
+    // Una cuenta nueva empieza de cero; al corregir el paso 1, se conserva lo que ya hizo en el alta.
+    crearCuenta(cuenta, { corrigiendo: inicio.corrigiendo });
     if (!inicio.corrigiendo) registrarEvento('cuenta_creada');
     navegar('/edad');
   };
@@ -73,11 +75,14 @@ export function Registro({ navegar }) {
       titulo="Crea tu cuenta"
       subtitulo="Tu empresa te da acceso a todo el catálogo de 480 Academy."
       // Al corregir, vuelve a la pantalla del alta desde la que vino; si no, a la bienvenida.
-      alVolver={() => navegar(inicio.corrigiendo ? origen : '/bienvenida')}
+      alVolver={() => {
+        pedirCorreccionAlta(null);
+        navegar(inicio.corrigiendo ? origen : '/bienvenida');
+      }}
       progreso={{ valor: 1, maximo: PASOS_ALTA, etiqueta: `Paso 1 de ${PASOS_ALTA}` }}
     >
-      {!usaBackend && estado.cuenta && !inicio.corrigiendo && (
-        <p className={comun.aviso}>Ya hay una cuenta en este dispositivo. Si creas otra, sustituirá a la anterior.</p>
+      {!usaBackend && estado.cuenta && estado.altaCompleta && !inicio.corrigiendo && (
+        <p className={comun.aviso}>Ya hay una cuenta en este móvil. Si creas otra, se borrarán sus datos y su progreso.</p>
       )}
       <form className={comun.grupo} onSubmit={enviar} noValidate>
         <Campo

@@ -10,6 +10,7 @@ import {
   cuerpoAlta,
   estadoAlEntrar,
   estadoAlSalir,
+  estadoConCuentaNueva,
   estadoDesdePerfil,
   mensajeDeError,
   progresoDe,
@@ -176,7 +177,16 @@ describe('entrar y salir de una cuenta del servidor', () => {
 
   it('al terminar el alta (misma cuenta), conserva el progreso que ya tenía en el móvil', () => {
     const anterior = { ...inicial, cuenta: { email: 'lucia@acme.es' }, cursoId: 'python-desde-cero' };
-    assert.equal(estadoAlEntrar(anterior, { token: 't1', perfil }, {}, inicial).cursoId, 'python-desde-cero');
+    assert.equal(estadoAlEntrar(anterior, { token: 't1', perfil }, {}, inicial, { alta: true }).cursoId, 'python-desde-cero');
+  });
+
+  it('al iniciar sesión con el correo de un alta a medias, recupera el progreso guardado de esa cuenta', () => {
+    // Quien olvidó que ya tenía cuenta empieza el alta con su correo y, al avisarle, inicia sesión.
+    const altaAMedias = { ...inicial, cuenta: { email: 'lucia@acme.es' }, sesionIniciada: true, altaCompleta: false };
+    const guardado = { cursoId: 'python-desde-cero', pendientes: [{ id: 'p1', accion: 'matricula', cursoId: 'python-desde-cero' }] };
+    const estado = estadoAlEntrar(altaAMedias, { token: 't1', perfil }, guardado, inicial);
+    assert.equal(estado.cursoId, 'python-desde-cero');
+    assert.equal(estado.pendientes.length, 1);
   });
 
   it('al salir no queda nada de la cuenta: solo los ajustes del dispositivo y que ya se entró aquí', () => {
@@ -232,5 +242,68 @@ describe('contraseña durante el alta', () => {
     assert.equal(contrasenaAlta(), 'clave1234');
     olvidarContrasenaAlta();
     assert.equal(contrasenaAlta(), null);
+  });
+});
+
+describe('crear una cuenta en un móvil con otra', () => {
+  // El estado de una app recién instalada, con los campos que importan aquí (estadoInicial en useEstado.jsx).
+  const inicial = {
+    cuenta: null,
+    token: null,
+    sesionIniciada: false,
+    altaCompleta: false,
+    fechaNacimiento: null,
+    consentimientoFamilia: null,
+    alias: '',
+    cursoId: null,
+    completadas: [],
+    mensajesMentor: [{ id: '0-inicial', autor: 'mentor', texto: 'Hola' }],
+    eventos: [],
+    pendientes: [],
+    cuentaConocida: false,
+    ajustes: {},
+  };
+  const anterior = {
+    ...inicial,
+    cuenta: { nombre: 'Ana', email: 'ana@acme.es' },
+    sesionIniciada: false,
+    altaCompleta: true,
+    fechaNacimiento: '2014-01-01',
+    consentimientoFamilia: '2026-11-20T10:00:00.000Z',
+    alias: 'Nube',
+    cursoId: 'python-desde-cero',
+    completadas: ['a'],
+    mensajesMentor: [{ id: '1-x', autor: 'alumno', texto: 'hola' }],
+    eventos: [{ tipo: 'curso_abierto' }],
+    pendientes: [{ id: 'p1', accion: 'matricula' }],
+    token: 't-ana',
+    cuentaConocida: true,
+    ajustes: { tema: 'oscuro' },
+  };
+  const nueva = { nombre: 'Bea', email: 'bea@acme.es' };
+
+  it('la cuenta nueva empieza de cero: pasa por la fecha de nacimiento y no hereda nada de la anterior', () => {
+    const estado = estadoConCuentaNueva(anterior, nueva, inicial, { corrigiendo: false });
+    assert.deepEqual(estado.cuenta, nueva);
+    assert.equal(estado.sesionIniciada, true);
+    assert.equal(estado.altaCompleta, false);
+    assert.equal(estado.fechaNacimiento, null);
+    assert.equal(estado.consentimientoFamilia, null);
+    assert.equal(estado.alias, inicial.alias);
+    assert.equal(estado.cursoId, null);
+    assert.deepEqual(estado.completadas, []);
+    assert.deepEqual(estado.mensajesMentor, inicial.mensajesMentor);
+    assert.deepEqual(estado.eventos, []);
+    assert.deepEqual(estado.pendientes, []);
+    assert.equal(estado.token, null);
+    // Los ajustes de visualización son del dispositivo, y la bienvenida sigue sabiendo que ya se entró aquí.
+    assert.deepEqual(estado.ajustes, { tema: 'oscuro' });
+    assert.equal(estado.cuentaConocida, true);
+  });
+
+  it('al corregir el paso 1 del alta, solo cambian los datos de la cuenta', () => {
+    const enAlta = { ...anterior, sesionIniciada: true, altaCompleta: false, fechaNacimiento: '2015-06-01' };
+    const estado = estadoConCuentaNueva(enAlta, nueva, inicial, { corrigiendo: true });
+    assert.deepEqual(estado, { ...enAlta, cuenta: nueva, sesionIniciada: true });
   });
 });

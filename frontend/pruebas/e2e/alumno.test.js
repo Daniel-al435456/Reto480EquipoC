@@ -1024,6 +1024,35 @@ describe('sesión a medias y volver desde el mentor', () => {
     await contexto.close();
   });
 
+  it('la ficha de una lección avisa de la sesión a medias y deja continuarla antes de empezar otra cosa', async () => {
+    const { contexto, pagina, errores } = await preparar();
+    const otra = cursos[0].lecciones[3];
+    const enlaceDeOtra = () =>
+      pagina.getByRole('link', { name: new RegExp(`^${otra.titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+
+    // Sin sesión a medias, la ficha no avisa de nada.
+    await pagina.goto(servidor.url + '#/progreso');
+    await enlaceDeOtra().click();
+    await pagina.getByRole('heading', { name: otra.titulo }).waitFor();
+    assert.equal(await pagina.getByText('Tienes una sesión a medias').count(), 0);
+
+    await pagina.goto(servidor.url + `#/curso/${curso}/hoy`);
+    await pagina.getByRole('button', { name: /^Empezar/ }).click();
+    await boton(pagina, 'Continuar con las actividades').click();
+    await pagina.getByRole('button', { name: /^Preguntar al mentor sobre/ }).click();
+    await barra(pagina, 'Progreso').click();
+
+    // Abre otra lección desde Progreso: antes de estudiarla, ve que tiene una sesión a medias.
+    await enlaceDeOtra().click();
+    await pagina.getByText('Tienes una sesión a medias').waitFor();
+    await pagina.getByText(/Si empiezas esta lección, la sesión que tienes a medias se quedará sin terminar/).waitFor();
+    await pagina.getByRole('button', { name: /^Estudiar la lección/ }).waitFor();
+    await boton(pagina, 'Continuar la sesión').click();
+    await pagina.waitForFunction((c) => location.hash === `#/curso/${c}/sesion/1`, curso);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
   it('el mentor vuelve a la pantalla de la que se abrió, y no a una sesión que el alumno ya dejó', async () => {
     const { contexto, pagina, errores } = await preparar();
 

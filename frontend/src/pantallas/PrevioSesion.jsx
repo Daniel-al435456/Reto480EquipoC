@@ -1,6 +1,8 @@
 import { nombreCorto } from '../api/cuenta.js';
 import { useMemo, useState } from 'react';
 import { planificarSesion } from '../api/cliente.js';
+import { sesionAMedias } from '../api/planificador.js';
+import { AvisoSesionAMedias } from '../componentes/AvisoSesionAMedias.jsx';
 import { Boton } from '../componentes/Boton.jsx';
 import { IconoAudio, IconoSinAudio } from '../componentes/Iconos.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
@@ -41,19 +43,9 @@ export function PrevioSesion({ cursoId, navegar }) {
   const tituloLeccion = (id) => curso.lecciones.find((l) => l.id === id)?.titulo;
 
   // Sesión que el alumno dejó a medias (por ejemplo, saliendo por la barra desde el mentor): puede seguir donde estaba.
-  const sesion = estado.sesion;
-  const pasoAMedias = sesion?.pasos?.[sesion.indice];
-  const aMedias = cursoId === estado.cursoId && pasoAMedias && tituloLeccion(pasoAMedias.leccionId) && (
-    <section className={comun.tarjeta} aria-labelledby="titulo-a-medias">
-      <h2 id="titulo-a-medias">Tienes una sesión a medias</h2>
-      <p className={comun.secundario}>
-        {tituloLeccion(pasoAMedias.leccionId)} · paso {sesion.indice + 1} de {sesion.pasos.length}. Si empiezas otra,
-        esta se quedará sin terminar.
-      </p>
-      <Boton anchoCompleto onClick={() => navegar(`/curso/${cursoId}/sesion/${sesion.indice}`)}>
-        Continuar la sesión
-      </Boton>
-    </section>
+  const aMedias = sesionAMedias(estado, curso);
+  const avisoAMedias = (
+    <AvisoSesionAMedias aMedias={aMedias} consecuencia="Si empiezas otra, esta se quedará sin terminar." navegar={navegar} />
   );
 
   const empezar = () => {
@@ -67,7 +59,7 @@ export function PrevioSesion({ cursoId, navegar }) {
   if (plan.pasos.length === 0) {
     return (
       <Pantalla antetitulo={curso.titulo} titulo="¡Curso completado!">
-        {aMedias}
+        {avisoAMedias}
         <p className={comun.correcto}>Has terminado todas las lecciones de este curso.</p>
         <Boton anchoCompleto onClick={() => navegar('/progreso')}>
           Ver mi progreso
@@ -90,7 +82,7 @@ export function PrevioSesion({ cursoId, navegar }) {
         </Boton>
       }
     >
-      {aMedias}
+      {avisoAMedias}
       <fieldset className={comun.grupo}>
         <legend>¿Cuánto tiempo tienes?</legend>
         <div className={comun.segmentado}>

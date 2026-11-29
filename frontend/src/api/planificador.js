@@ -59,3 +59,21 @@ export function planificarLeccion(leccion, { audio, soloActividades = false }) {
   pasos.push({ tipo: 'actividades', leccionId: leccion.id, minutos: DURACION_ACTIVIDADES });
   return { pasos, minutos: pasos.reduce((total, paso) => total + paso.minutos, 0), expres: false, elegida: true };
 }
+
+/**
+ * Sesión que el alumno dejó a medias en este curso (por ejemplo, saliendo por la barra desde el mentor), para ofrecerle
+ * seguir donde estaba: { titulo, paso, pasos, ruta }, o null si no hay ninguna o ya no se puede continuar.
+ */
+export function sesionAMedias(estado, curso) {
+  const { sesion } = estado;
+  if (!curso || !sesion || estado.cursoId !== curso.id) return null;
+  const paso = sesion.pasos?.[sesion.indice];
+  const leccion = paso && curso.lecciones.find((l) => l.id === paso.leccionId);
+  if (!leccion) return null;
+  return {
+    titulo: leccion.titulo,
+    paso: sesion.indice + 1,
+    pasos: sesion.pasos.length,
+    ruta: `/curso/${curso.id}/sesion/${sesion.indice}`,
+  };
+}

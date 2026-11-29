@@ -29,7 +29,7 @@ camelCase, como los usa el frontend (`leccionId`, `esMenor`). Detalle y pruebas 
 | `POST /api/actividades/correccion` | Corrige una respuesta escrita | Por palabras clave; si faltan y hay clave, decide el agente de corrección y explica el motivo |
 | `POST /api/mentor/mensaje` | Responde a una consulta con la personalidad y el trato elegidos | Con clave, el agente Mentor, con hasta 3 lecciones relacionadas, el índice del curso, el progreso y la conversación; puede proponer abrir una lección. Sin clave o si falla, respuesta de respaldo |
 | `POST /api/mentor/proactivo` | Mensaje del mentor cuando el alumno se bloquea | Con clave, el agente Mentor; sin ella o si falla, respuesta de respaldo |
-| `POST /api/mentor/derivacion` | Pasa la consulta a un tutor de la academia | Solo confirma. La tabla `derivaciones` ya existe (migración 003); para guardarla falta saber qué alumno la pide (inicio de sesión) |
+| `POST /api/mentor/derivacion` | Pasa la consulta a un tutor de la academia | Con sesión, guarda la petición en `derivaciones` con motivo `alumno`, y el evento `derivacion_tutor`. Sin sesión, solo confirma |
 | `POST /api/cuenta` | Crea la cuenta al terminar el alta (los cuatro pasos) y abre la sesión | |
 | `GET /api/cuenta` | Perfil del alumno con sesión | |
 | `PATCH /api/cuenta` | Cambia nombre, apellidos, puesto, alias, modo anónimo y ajustes del mentor | El correo, la empresa, la fecha de nacimiento y el consentimiento solo los corrige la academia |
@@ -181,7 +181,7 @@ La conexión usa las variables de entorno estándar de PostgreSQL (`PGHOST`, `PG
 - **Identificadores.** El contenido (cursos, vídeos, lecciones, conceptos, preguntas) usa texto legible en minúsculas con guiones, igual que el frontend (`python-desde-cero`, `variables`). Los datos que generan los alumnos usan números automáticos.
 - **Valores permitidos** (`uso`, `formato`, `estado`, `rol`...) con `CHECK`, más fáciles de ampliar que los tipos `ENUM`.
 - **Nombres de tablas en plural**: las relaciones del diagrama PERTENECE, CUBRE y COMPONE son las tablas `matriculas`, `lecciones_conceptos` y `sesiones_lecciones`.
-- **Derivaciones a un tutor** (migración 003, H7): cada petición es una fila de `derivaciones` con su motivo (`alumno`, `malestar` o `sin_ia`, cuando la IA no responde) y su estado (`pendiente` o `atendida`), y además un evento `derivacion_tutor` en `eventos`. El evento dice que pasó; la tabla guarda el estado, que cambia. No se guarda el texto de la consulta.
+- **Derivaciones a un tutor** (migración 003, H7): cada petición es una fila de `derivaciones` con su motivo (`alumno`, `malestar` o `sin_ia`, cuando la IA no responde) y su estado (`pendiente` o `atendida`), y además un evento `derivacion_tutor` en `eventos`. El evento dice que pasó; la tabla guarda el estado, que cambia. No se guarda el texto de la consulta. Las escribe `servicios/derivaciones.py`: con motivo `alumno` cuando el alumno con sesión pide un tutor, y `malestar` cuando el mentor deriva por su cuenta (respuesta con `derivado: true`). Si no se pueden guardar, el alumno recibe la misma respuesta.
 - **Cuentas** (migración 004): `identidades.puesto` es opcional. Las sesiones iniciadas están en `accesos`, con el resumen del token y su caducidad, nunca el token.
 - **Reglas que comprueba el backend**, porque dependen de varias filas o de la fecha actual: el consentimiento de la familia para menores de 14 años, que todas las lecciones de una sesión sean del mismo curso y que el curso de una derivación sea el de su lección, si la tiene.
 

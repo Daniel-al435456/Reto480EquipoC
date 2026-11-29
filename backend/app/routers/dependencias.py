@@ -51,6 +51,23 @@ def datos_del_alumno(credenciales: Credenciales) -> cuentas.DatosParaLaIA:
     )
 
 
+def alumno_si_hay_sesion(credenciales: Credenciales) -> int | None:
+    """El alumno de la sesión, o `None` si no hay sesión válida o no hay base de datos.
+
+    Para las rutas que funcionan igual sin sesión, como pedir un tutor: con sesión, además, se
+    guarda lo que haya que guardar.
+    """
+    token = credenciales.credentials.strip() if credenciales else ""
+    if not token:
+        return None
+    try:
+        # Sin base de datos, alumno_del_token también da un ErrorDeNegocio (503).
+        return cuentas.alumno_del_token(token)
+    except ErrorDeNegocio:
+        return None
+
+
 TokenSesion = Annotated[str, Depends(token_de_sesion)]
 AlumnoConSesion = Annotated[int, Depends(alumno_con_sesion)]
 DatosDelAlumno = Annotated[cuentas.DatosParaLaIA, Depends(datos_del_alumno)]
+AlumnoSiHaySesion = Annotated[int | None, Depends(alumno_si_hay_sesion)]

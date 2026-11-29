@@ -158,7 +158,7 @@ Están en `INSTRUCCIONES_MENTOR` (`backend/app/servicios/agentes.py`). Las princ
 - Solo usa el contenido de las lecciones que recibe y lo cita con la lección, el vídeo y el minuto. Si la respuesta no está en el curso, lo dice y ofrece un tutor.
 - Responde a preguntas sobre el curso (duración, número de lecciones, qué viene después) con los datos del curso y el progreso.
 - No repite ejemplos de la conversación ni muestra identificadores internos.
-- Ante malestar, acoso o preocupaciones ajenas al curso, responde con empatía y deriva a un tutor.
+- Ante malestar, acoso o preocupaciones ajenas al curso, responde con empatía y deriva a un tutor. Si el alumno tiene sesión, la derivación queda guardada en la tabla `derivaciones` con motivo `malestar`, sin el texto de la consulta; cuando es el alumno quien pulsa «Hablar con un tutor», con motivo `alumno`.
 - Con menores, tono sencillo y nunca temas personales.
 - Texto plano, sin Markdown, de 70 palabras como máximo.
 
@@ -235,6 +235,6 @@ curl -s -X POST localhost:8000/api/actividades/correccion -H "Content-Type: appl
 
 ## 12. Pendiente
 
-- **Límite de 30 mensajes al día por alumno** (SPEC §7) y **guardar las derivaciones a tutor** para que las vea la academia: la tabla `derivaciones` ya existe (migración 003), pero el backend necesita saber qué alumno llama, y eso depende de llevar las cuentas a la base de datos (trabajo en curso). Mientras tanto, la cuenta y el progreso se guardan en el navegador. Cuando el mentor deriva por su cuenta (`derivado: true`), el motivo que corresponde en esa tabla es `malestar`.
+- **Límite de 30 mensajes al día por alumno** (SPEC §7).
 - **Agente Preparador** (contenido de cada vídeo con Claude): no está automatizado; el contenido del curso de muestra se preparó aparte y está en `frontend/src/api/datos.js`.
 - **Aprobar la corrección con IA en equipo**, porque no estaba en la propuesta P1.

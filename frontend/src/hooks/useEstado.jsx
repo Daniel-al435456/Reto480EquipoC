@@ -77,7 +77,10 @@ const estadoInicial = {
   sesion: null,
   mensajesMentor: [MENSAJE_INICIAL_MENTOR],
   mentorNoLeido: false,
-  /** Lección de la que se habla al abrir el mentor desde una lección: { leccionId, titulo }. */
+  /**
+   * Lección de la que se habla al abrir el mentor desde una lección, { leccionId, titulo }, y pantalla desde la que se
+   * abrió, `origen`, a la que vuelve (volverDesdeMentor en api/mentor.js).
+   */
   contextoMentor: null,
   eventos: [],
   /** Token de la sesión en el servidor (con backend). Nunca la contraseña. */

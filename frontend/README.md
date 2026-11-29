@@ -103,6 +103,8 @@ La barra inferior tiene cuatro pestañas (Hoy, Progreso, Mentor y Perfil) y se o
 3. Alias y avatar.
 4. Preferencias: forma del mentor (pato, pata o solo texto), su personalidad, cómo se dirige al alumno, tema, tamaño del texto y si quiere usar el mentor con IA.
 
+Cada paso tiene botón de volver al anterior. Al volver al paso 1 con el alta a medias (desde la fecha de nacimiento o con «Cambiar el correo»), el formulario recupera lo que escribió el alumno para corregirlo (`datosInicialesRegistro` en `src/api/cuenta.js`), y su botón de volver lleva a esa pantalla. La contraseña se rellena si sigue en memoria; si la app se recargó, hay que escribirla otra vez. «Crear otra cuenta» desde la bienvenida empieza siempre con el formulario vacío y olvida la contraseña del alta a medias.
+
 **Qué datos se pueden cambiar después.** Desde Perfil → Mi cuenta el alumno puede cambiar su nombre, apellidos y puesto, y desde otras secciones su alias, el modo anónimo, la apariencia, el mentor con IA y la contraseña (pidiendo la actual). Estos datos se fijan en el alta y solo puede corregirlos la academia; el perfil los muestra con un candado:
 - Correo: es el usuario para iniciar sesión y cambiarlo exige verificar el nuevo, lo que necesita el backend.
 - Empresa: relaciona al alumno con la formación que contrata su empresa.

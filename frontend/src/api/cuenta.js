@@ -57,3 +57,27 @@ export const CAMPOS_EDITABLES = ['nombre', 'apellidos', 'puesto'];
 export function cambiosPermitidos(cambios) {
   return Object.fromEntries(Object.entries(cambios).filter(([clave]) => CAMPOS_EDITABLES.includes(clave)));
 }
+
+/**
+ * Con qué datos empieza el paso 1 del alta. Si el alumno vuelve a él con el alta a medias y lo ha pedido (`origen`:
+ * desde la fecha de nacimiento o para cambiar el correo), recupera lo que escribió para corregirlo (`corrigiendo`).
+ * Si llega para crear una cuenta (desde la bienvenida), empieza vacío, sin datos ni contraseña de nadie.
+ * La contraseña solo está en memoria (api/altaPendiente.js): si la app se recargó, hay que escribirla otra vez.
+ */
+export function datosInicialesRegistro(estado, contrasenaEnMemoria, origen) {
+  const corrigiendo = Boolean(origen && estado.cuenta && estado.sesionIniciada && !estado.altaCompleta);
+  const cuenta = corrigiendo ? estado.cuenta : {};
+  return {
+    datos: {
+      empresa: cuenta.empresa ?? '',
+      nombre: cuenta.nombre ?? '',
+      apellidos: cuenta.apellidos ?? '',
+      email: cuenta.email ?? '',
+      contrasena: corrigiendo ? (contrasenaEnMemoria ?? '') : '',
+      puesto: cuenta.puesto ?? '',
+    },
+    // No se puede llegar al paso 2 sin aceptar la política de privacidad.
+    acepta: corrigiendo,
+    corrigiendo,
+  };
+}

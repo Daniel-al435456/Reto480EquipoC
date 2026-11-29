@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { pedirCorreccionAlta } from '../api/altaPendiente.js';
 import { calcularEdad, errorFechaNacimiento, tramoEdad } from '../api/edad.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { Campo } from '../componentes/Campo.jsx';
@@ -37,6 +38,11 @@ export function Edad({ navegar }) {
     <Pantalla
       titulo="¿Cuándo naciste?"
       subtitulo="Lo usamos para proteger tus datos si eres menor y adaptar el tono del mentor. A la IA nunca le llega tu edad, solo si eres menor o no."
+      // Vuelve al paso 1 con los datos que escribió, para corregirlos (datosInicialesRegistro en api/cuenta.js).
+      alVolver={() => {
+        pedirCorreccionAlta('/edad');
+        navegar('/registro');
+      }}
       progreso={{ valor: 2, maximo: PASOS_ALTA, etiqueta: `Paso 2 de ${PASOS_ALTA}` }}
       pie={
         <Boton anchoCompleto onClick={continuar}>

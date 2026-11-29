@@ -1059,3 +1059,84 @@ describe('sesión a medias y volver desde el mentor', () => {
     await contexto.close();
   });
 });
+
+describe('alta: volver desde la fecha de nacimiento', () => {
+  const valor = (pagina, etiqueta) => pagina.getByLabel(etiqueta, { exact: true }).inputValue();
+
+  it('vuelve al paso 1 con los datos rellenos, se pueden corregir y la cuenta se crea con la misma contraseña', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    await crearCuenta(pagina);
+    await boton(pagina, 'Volver').click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await valor(pagina, 'Nombre'), 'Lucía');
+    assert.equal(await valor(pagina, 'Correo electrónico'), 'lucia@acme.es');
+    assert.equal(await valor(pagina, 'Contraseña'), 'clave1234');
+    assert.equal(await pagina.getByLabel(/política de privacidad/).isChecked(), true);
+
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Lucía María');
+    await boton(pagina, 'Continuar').click();
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText('Elige un curso').waitFor();
+    const alta = servidorCuentas.peticiones.find((p) => p.metodo === 'POST' && p.ruta === '/api/cuenta');
+    assert.equal(alta.cuerpo.nombre, 'Lucía María');
+    assert.equal(alta.cuerpo.contrasena, 'clave1234');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('«Cambiar el correo» abre el paso 1 relleno, vuelve al paso 4 y crea la cuenta con el correo nuevo', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await abrir();
+    // Otra persona ya tiene cuenta con el correo que va a usar Lucía.
+    servidorCuentas.crear({
+      empresa: 'Acme Formación',
+      nombre: 'Pablo',
+      apellidos: 'Ruiz',
+      email: 'lucia@acme.es',
+      contrasena: 'pablo1234',
+      fechaNacimiento: '1985-02-03',
+      alias: 'Zorro7',
+    });
+    await crearCuenta(pagina);
+    await indicarNacimiento(pagina, '1990-05-10');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText(/Ya hay una cuenta con ese correo/).waitFor();
+
+    await boton(pagina, 'Cambiar el correo').click();
+    assert.equal(await valor(pagina, 'Correo electrónico'), 'lucia@acme.es');
+    assert.equal(await valor(pagina, 'Contraseña'), 'clave1234');
+    // «Volver» lleva a donde estaba, no a la bienvenida.
+    await boton(pagina, 'Volver').click();
+    await pagina.getByText('Hazla a tu medida').waitFor();
+    await boton(pagina, 'Empezar a aprender').click();
+    await boton(pagina, 'Cambiar el correo').click();
+    await pagina.getByLabel('Correo electrónico').fill('lucia.garcia@acme.es');
+    await boton(pagina, 'Continuar').click();
+    await boton(pagina, 'Continuar').click(); // fecha de nacimiento, ya indicada
+    await boton(pagina, 'Continuar').click(); // alias
+    await boton(pagina, 'Empezar a aprender').click();
+    await pagina.getByText('Elige un curso').waitFor();
+    const altas = servidorCuentas.peticiones.filter((p) => p.metodo === 'POST' && p.ruta === '/api/cuenta');
+    assert.equal(altas.at(-1).cuerpo.email, 'lucia.garcia@acme.es');
+    assert.equal(altas.at(-1).cuerpo.contrasena, 'clave1234');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+
+  it('si la app se recargó, al volver al paso 1 pide otra vez la contraseña', async () => {
+    const { contexto, pagina, errores } = await abrir();
+    await crearCuenta(pagina);
+    await pagina.reload();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+    await boton(pagina, 'Volver').click();
+    assert.equal(await valor(pagina, 'Nombre'), 'Lucía');
+    assert.equal(await valor(pagina, 'Contraseña'), '');
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByText(/Debe tener al menos/).waitFor();
+    assert.equal(await ruta(pagina), '/registro');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});

@@ -116,4 +116,48 @@ describe('modo local, sin backend', () => {
     assert.deepEqual(errores, []);
     await contexto.close();
   });
+  it('al volver al paso 1 durante el alta no avisa de otra cuenta y recupera los datos, también la contraseña', async () => {
+    const contexto = await navegador.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    await pagina.goto(servidor.url);
+    await boton(pagina, 'Crear cuenta').click();
+    await pagina.getByLabel('Empresa').fill('Acme Formación');
+    await pagina.getByLabel('Nombre', { exact: true }).fill('Lucía');
+    await pagina.getByLabel('Apellidos').fill('García Pérez');
+    await pagina.getByLabel('Correo electrónico').fill('lucia@acme.es');
+    await pagina.getByLabel('Contraseña', { exact: true }).fill('clave1234');
+    await pagina.getByLabel(/política de privacidad/).check();
+    await boton(pagina, 'Crear cuenta').last().click();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+
+    await boton(pagina, 'Volver').click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await pagina.getByText(/Ya hay una cuenta en este dispositivo/).count(), 0);
+    assert.equal(await pagina.getByLabel('Apellidos').inputValue(), 'García Pérez');
+    assert.equal(await pagina.getByLabel('Contraseña', { exact: true }).inputValue(), 'clave1234');
+    await boton(pagina, 'Continuar').click();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+
+    // «Volver» desde el paso 1 corregido devuelve a la fecha de nacimiento, no a la bienvenida.
+    await boton(pagina, 'Volver').click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    await boton(pagina, 'Volver').click();
+    await pagina.getByText('¿Cuándo naciste?').waitFor();
+
+    // Si llega a la bienvenida y elige crear otra cuenta, el formulario empieza vacío, sin la contraseña.
+    await pagina.goto(servidor.url + '#/bienvenida');
+    await boton(pagina, 'Crear otra cuenta').click();
+    await pagina.getByRole('heading', { name: 'Crea tu cuenta' }).waitFor();
+    assert.equal(await pagina.getByLabel('Apellidos').inputValue(), '');
+    assert.equal(await pagina.getByLabel('Contraseña', { exact: true }).inputValue(), '');
+
+    const guardado = await pagina.evaluate(() => JSON.stringify({ ...localStorage }));
+    assert.ok(!guardado.includes('clave1234'), 'La contraseña no se guarda en el móvil.');
+    const eventos = await pagina.evaluate(() => JSON.parse(localStorage.getItem('reto480-estado-v5')).eventos);
+    assert.equal(eventos.filter((e) => e.tipo === 'cuenta_creada').length, 1);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
 });

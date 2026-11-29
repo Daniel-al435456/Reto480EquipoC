@@ -293,6 +293,9 @@ describe('mentor', () => {
     await pagina.keyboard.press('Enter');
     // El texto aparece letra a letra; el lector de pantalla recibe la respuesta completa desde el principio.
     await pagina.getByText(/Cuac, esta me la sé/).first().waitFor({ state: 'attached', timeout: 15000 });
+    // Sin IA, la respuesta es de respaldo y la app lo dice; nunca se marca como redactada con IA.
+    await pagina.getByText(/Respuesta automática: la IA no está disponible/).first().waitFor();
+    assert.equal(await pagina.getByText('Redactado con IA').count(), 0);
     assert.deepEqual(errores, []);
     await contexto.close();
   });
@@ -335,6 +338,7 @@ describe('mentor', () => {
     );
     assert.ok(!JSON.stringify(enviados).match(/Lucía|lucia@acme|Acme/));
     await pagina.getByText('Redactado con IA').first().waitFor();
+    assert.equal(await pagina.getByText(/Respuesta automática/).count(), 0);
     await pagina.getByRole('button', { name: 'Ir a «Qué es una condicional (if)»' }).last().click();
     await pagina.waitForFunction(() => location.hash === '#/curso/python-desde-cero/leccion/que-es-un-if');
     assert.deepEqual(errores, []);

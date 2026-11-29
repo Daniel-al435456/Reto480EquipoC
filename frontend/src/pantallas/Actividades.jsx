@@ -183,7 +183,15 @@ export function Actividades({ leccion, paso, numero, total, cuentaComoLeccion, a
                 Una respuesta válida es: <code>{resultado.solucion}</code>
               </span>
             )}
-            {resultado.comentario && <span className={estilos.marcaIA}>Corregido con IA</span>}
+            {resultado.comentario && (
+              <span className={estilos.marcaIA}>Corregido con IA. Puede equivocarse: compáralo con la lección.</span>
+            )}
+            {actividad.tipo === 'escrita' && !resultado.correcta && !resultado.comentario && (
+              <span className={estilos.marcaIA}>
+                Corregido sin IA, solo por palabras clave. Si lo has escrito de otra forma, compáralo con la solución:
+                puede que también valga.
+              </span>
+            )}
           </div>
         )}
       </div>

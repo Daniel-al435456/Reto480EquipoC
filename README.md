@@ -11,6 +11,8 @@ Hackadō · Learn by dō
 ![Backend](https://img.shields.io/badge/backend-Python%20%2B%20FastAPI-lightgrey)
 ![Base de datos](https://img.shields.io/badge/BD-PostgreSQL-lightgrey)
 
+**[Probar la app](https://reto480equipoc.netlify.app)**
+
 [Especificación](SPEC.md) · [Bitácora](BITACORA.md) · [Decisiones](docs/decisiones.md) · [Propuestas](propuestas/README.md) · [Contribución](CONTRIBUTING.md)
 
 </div>
@@ -28,6 +30,17 @@ El prototipo aborda estos problemas con tres componentes:
 | **Test inicial adaptativo** | Identifica los conceptos que el alumno ya domina. Esos contenidos se omiten de su itinerario. |
 | **Modos de estudio** | El alumno elige cómo estudiar según su situación: sin audio si no puede escuchar, o adaptado al tiempo que tiene. |
 | **Mentor proactivo** | Detecta señales de bloqueo o pérdida de interés e interviene sin esperar a que el alumno pregunte. Cuando es necesario, deriva el caso a un tutor humano. |
+
+## Probar la app
+
+La app está publicada en **https://reto480equipoc.netlify.app** (frontend en Netlify, backend en Render y base de datos en Supabase, en sus planes gratuitos).
+
+- Se instala en el móvil como app: en Android, menú ⋮ → *Instalar aplicación*; en iPhone, *Compartir* → *Añadir a pantalla de inicio*.
+- El backend se apaga tras 15 minutos sin uso y tarda alrededor de un minuto en volver. Mientras tanto, la app funciona con su copia local del curso.
+- El mentor y la corrección usan IA con un límite de uso diario. Si se agota, la app responde sin IA y lo indica.
+- Los datos son de prueba: no introduzcas datos personales reales.
+
+Para publicar una copia propia, ver [docs/despliegue.md](docs/despliegue.md).
 
 ---
 

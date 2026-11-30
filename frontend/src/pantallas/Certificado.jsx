@@ -8,8 +8,7 @@ import comun from './comun.module.css';
 import estilos from './Certificado.module.css';
 
 const ERRORES = {
-  // Puede que el progreso de este móvil aún no haya llegado al servidor: no se le dice que le falta algo.
-  curso_no_completado: 'Aún estamos guardando tu progreso. Inténtalo de nuevo en unos segundos.',
+  examen_no_aprobado: 'Aprueba el test final del curso para conseguir tu certificado.',
   certificados_no_disponibles: 'Los certificados no están disponibles ahora mismo. Inténtalo más tarde.',
 };
 
@@ -17,6 +16,7 @@ const ERRORES = {
 export function Certificado({ cursoId, navegar }) {
   const [certificado, setCertificado] = useState(null);
   const [error, setError] = useState(null);
+  const [sinExamen, setSinExamen] = useState(false);
   const [copiado, setCopiado] = useState(null); // null, 'si' o 'no'
   const [intento, setIntento] = useState(0);
 
@@ -25,7 +25,11 @@ export function Certificado({ cursoId, navegar }) {
     setError(null);
     pedirCertificadoServidor(cursoId)
       .then((datos) => vigente && setCertificado(datos))
-      .catch((e) => vigente && setError(ERRORES[e.codigo] ?? mensajeDeError(e)));
+      .catch((e) => {
+        if (!vigente) return;
+        setSinExamen(e.codigo === 'examen_no_aprobado');
+        setError(ERRORES[e.codigo] ?? mensajeDeError(e));
+      });
     return () => {
       vigente = false;
     };
@@ -41,9 +45,15 @@ export function Certificado({ cursoId, navegar }) {
             <p role="alert" className={`${comun.aviso} ${comun.incorrecto}`}>
               {error}
             </p>
-            <Boton anchoCompleto onClick={() => setIntento((n) => n + 1)}>
-              Reintentar
-            </Boton>
+            {sinExamen ? (
+              <Boton anchoCompleto onClick={() => navegar(`/curso/${cursoId}/test-final`)}>
+                Hacer el test final
+              </Boton>
+            ) : (
+              <Boton anchoCompleto onClick={() => setIntento((n) => n + 1)}>
+                Reintentar
+              </Boton>
+            )}
           </>
         ) : (
           <p role="status">Preparando tu certificado…</p>
@@ -92,19 +102,22 @@ export function Certificado({ cursoId, navegar }) {
         <p>ha completado el curso</p>
         <p className={estilos.curso}>{certificado.cursoTitulo}</p>
         <p>
-          el <time dateTime={certificado.emitidoEn}>{fechaCertificado(certificado.emitidoEn)}</time>
+          el <time dateTime={certificado.completadoEn}>{fechaCertificado(certificado.completadoEn)}</time>
         </p>
         <div className={estilos.verificacion}>
           <p>Código de verificación</p>
           <code className={estilos.codigo}>{certificado.codigo}</code>
+          <p>
+            Emitido el <time dateTime={certificado.emitidoEn}>{fechaCertificado(certificado.emitidoEn)}</time>
+          </p>
           <a className={estilos.enlace} href={enlace}>
             Verificar este certificado
           </a>
         </div>
       </article>
       <p className={comun.secundario}>
-        Cualquiera puede comprobar que es auténtico con el código o el enlace: solo verá tu nombre, el curso y la
-        fecha.
+        Cualquiera puede comprobar que es auténtico con el código o el enlace: solo verá tu nombre, el curso y las
+        fechas.
       </p>
     </Pantalla>
   );

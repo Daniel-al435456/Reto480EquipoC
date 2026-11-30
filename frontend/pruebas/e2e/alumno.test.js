@@ -21,6 +21,14 @@ after(async () => {
   await servidor?.parar();
 });
 
+/** Banco del test final del backend simulado (H11). */
+const BANCO_EXAMEN = Array.from({ length: 20 }, (_, i) => ({
+  id: `final-${i}`,
+  leccionId: cursos[0].lecciones[i].id,
+  enunciado: `Afirmación ${i + 1} del test final`,
+  correcta: i % 2 === 0,
+}));
+
 /**
  * Datos del backend simulado. Dos móviles (contextos) que comparten estos datos ven el mismo servidor.
  * Con `caido`, las rutas del progreso fallan como si no hubiera conexión.
@@ -33,6 +41,9 @@ function datosDelServidor() {
     siguienteToken: 1,
     siguienteSesion: 1,
     certificados: new Map(), // código → { codigo, email, cursoId, cursoTitulo, nombreCompleto, emitidoEn }
+    aprobados: new Set(), // `${email}|${cursoId}` con el test final aprobado
+    intentos: new Map(), // id → { email, cursoId, respondido }
+    siguienteIntento: 1,
     caido: false,
   };
 }
@@ -195,16 +206,48 @@ async function servidorDeCuentas(contexto, datos = datosDelServidor()) {
       const existente = [...datos.certificados.values()].find((c) => c.email === email && c.cursoId === cursoId);
       const { email: _, ...publico } = existente ?? {};
       if (existente) return responder(route, 200, publico);
+      const curso = cursos.find((c) => c.id === cursoId);
+      if (!datos.aprobados.has(`${email}|${cursoId}`)) return error(route, 409, 'examen_no_aprobado');
+      const { nombre, apellidos } = cuentas.get(email).perfil;
+      const codigo = `R480-AAAA-BBBB-CCCC-${String(datos.certificados.size).padStart(4, '0')}`;
+      const certificado = { codigo, cursoId, cursoTitulo: curso.titulo, nombreCompleto: `${nombre} ${apellidos}`, completadoEn: '2026-11-29T17:00:00Z', emitidoEn: '2026-11-30T09:00:00Z' };
+      datos.certificados.set(codigo, { ...certificado, email });
+      return responder(route, 201, certificado);
+    }),
+  );
+  // Test final (H11): 20 de verdadero o falso; la correcta es «Verdadero» en las pares. Se aprueba con 10.
+  await contexto.route('**/api/cursos/*/examen', (route) =>
+    conAlumno(route, (progreso, _cuerpo, [, , cursoId]) => {
+      const email = emailDe(route);
+      if (datos.aprobados.has(`${email}|${cursoId}`)) return error(route, 409, 'examen_ya_aprobado');
       const { dominio, completadas } = delCurso(progreso, cursoId);
       const curso = cursos.find((c) => c.id === cursoId);
       if (!curso.lecciones.every((l) => dominio[l.id] || completadas.includes(l.id))) {
-        return error(route, 409, 'curso_no_completado');
+        return error(route, 409, 'lecciones_pendientes');
       }
-      const { nombre, apellidos } = cuentas.get(email).perfil;
-      const codigo = `R480-AAAA-BBBB-CCCC-${String(datos.certificados.size).padStart(4, '0')}`;
-      const certificado = { codigo, cursoId, cursoTitulo: curso.titulo, nombreCompleto: `${nombre} ${apellidos}`, emitidoEn: '2026-11-30T09:00:00Z' };
-      datos.certificados.set(codigo, { ...certificado, email });
-      return responder(route, 201, certificado);
+      const intentoId = datos.siguienteIntento++;
+      datos.intentos.set(intentoId, { email, cursoId, respondido: false });
+      const preguntas = BANCO_EXAMEN.map(({ id, enunciado }) => ({ id, tipo: 'vf', enunciado }));
+      return responder(route, 201, { intentoId, preguntas, aprobadoCon: 10 });
+    }),
+  );
+  await contexto.route('**/api/examenes/*/respuestas', (route) =>
+    conAlumno(route, (_progreso, cuerpo, [, , id]) => {
+      const intento = datos.intentos.get(Number(id));
+      if (!intento || intento.email !== emailDe(route)) return error(route, 404, 'intento_no_encontrado');
+      if (intento.respondido) return error(route, 409, 'intento_ya_respondido');
+      intento.respondido = true;
+      const falladas = BANCO_EXAMEN.filter((p) => cuerpo.respuestas[p.id] !== p.correcta);
+      const aciertos = BANCO_EXAMEN.length - falladas.length;
+      const aprobado = aciertos >= 10;
+      if (aprobado) datos.aprobados.add(`${intento.email}|${intento.cursoId}`);
+      return responder(route, 200, {
+        aciertos,
+        total: BANCO_EXAMEN.length,
+        aprobado,
+        aprobadoCon: 10,
+        leccionesARepasar: [...new Set(falladas.map((p) => p.leccionId))],
+      });
     }),
   );
   await contexto.route('**/api/certificados/*', (route) => {
@@ -213,8 +256,8 @@ async function servidorDeCuentas(contexto, datos = datosDelServidor()) {
     if (codigo === 'R480-0000-0000-0000-0BAD') return error(route, 409, 'certificado_no_valido');
     const certificado = datos.certificados.get(codigo);
     if (!certificado) return error(route, 404, 'certificado_no_encontrado');
-    const { codigo: c, nombreCompleto, cursoTitulo, emitidoEn } = certificado;
-    return responder(route, 200, { codigo: c, nombreCompleto, cursoTitulo, emitidoEn });
+    const { codigo: c, nombreCompleto, cursoTitulo, completadoEn, emitidoEn } = certificado;
+    return responder(route, 200, { codigo: c, nombreCompleto, cursoTitulo, completadoEn, emitidoEn });
   });
 
   return { cuentas, tokens, peticiones, crear, datos };
@@ -1402,8 +1445,18 @@ describe('alta: volver desde la fecha de nacimiento', () => {
 describe('certificado del curso (H10)', () => {
   const curso = cursos[0];
 
-  /** Alumno con todo el curso superado en el servidor, que entra desde un móvil nuevo. */
-  async function alumnoConElCursoTerminado() {
+  /** Responde el test final: todo bien, o todo mal. */
+  async function responderTestFinal(pagina, { bien }) {
+    for (const [indice, pregunta] of BANCO_EXAMEN.entries()) {
+      await pagina.getByRole('heading', { name: pregunta.enunciado }).waitFor();
+      const elige = bien ? pregunta.correcta : !pregunta.correcta;
+      await pagina.getByLabel(elige ? 'Verdadero' : 'Falso', { exact: true }).check({ force: true });
+      await boton(pagina, indice === BANCO_EXAMEN.length - 1 ? 'Entregar el test' : 'Siguiente').click();
+    }
+  }
+
+  /** Alumno con todas las lecciones superadas en el servidor (y, si se pide, el test final aprobado). */
+  async function alumnoConElCursoTerminado({ aprobado = false } = {}) {
     const primero = await abrir();
     await completarAlta(primero.pagina);
     await primero.contexto.close();
@@ -1414,21 +1467,31 @@ describe('certificado del curso (H10)', () => {
       cursos: { [curso.id]: { testHecho: true, dominioTest: todas, dominio: { ...todas }, completadas: [] } },
       sesiones: new Map(),
     });
+    if (aprobado) datos.aprobados.add(`lucia@acme.es|${curso.id}`);
     const movil = await abrir({ datos });
     await entrar(movil.pagina, 'lucia@acme.es', 'clave1234');
     await movil.pagina.waitForFunction(() => JSON.parse(localStorage.getItem('reto480-estado-v5') ?? '{}').testHecho === true);
     return movil;
   }
 
-  it('al terminar el curso, el alumno obtiene su certificado y cualquiera puede verificarlo con el enlace', async () => {
+  it('al aprobar el test final, el alumno obtiene su certificado y cualquiera puede verificarlo con el enlace', async () => {
     const { contexto, pagina, errores, servidorCuentas } = await alumnoConElCursoTerminado();
     await pagina.goto(servidor.url + '#/progreso');
-    await pagina.getByText('¡Curso completado!').waitFor();
+    await pagina.getByText('¡Lecciones superadas! Falta el test final').waitFor();
+    await boton(pagina, 'Test final y certificado').click();
+    // Durante el test final no se ofrece el mentor.
+    await pagina.getByRole('heading', { name: BANCO_EXAMEN[0].enunciado }).waitFor();
+    assert.equal(await pagina.getByRole('button', { name: /mentor/i }).count(), 0, 'sin mentor en el examen');
+    await responderTestFinal(pagina, { bien: true });
+    await pagina.getByRole('heading', { name: '¡Has aprobado el test final!' }).waitFor();
+    await pagina.getByText('Has acertado 20 de 20').waitFor();
     await boton(pagina, 'Consigue tu certificado').click();
 
     await pagina.getByText('Lucía García Pérez').waitFor();
     await pagina.getByText(curso.titulo, { exact: true }).waitFor();
-    await pagina.getByText('30 de noviembre de 2026').waitFor();
+    // Las dos fechas: cuándo terminó el curso y cuándo se emitió el certificado.
+    await pagina.getByText('el 29 de noviembre de 2026', { exact: true }).waitFor();
+    await pagina.getByText('Emitido el 30 de noviembre de 2026').waitFor();
     const [{ codigo }] = servidorCuentas.datos.certificados.values();
     await pagina.getByText(codigo, { exact: true }).waitFor();
     assert.ok(await boton(pagina, 'Guardar o imprimir').isVisible());
@@ -1444,16 +1507,20 @@ describe('certificado del curso (H10)', () => {
     await visitante.pagina.getByRole('heading', { name: 'Certificado válido' }).waitFor();
     await visitante.pagina.getByText('Lucía García Pérez').waitFor();
     await visitante.pagina.getByText(curso.titulo, { exact: true }).waitFor();
+    await visitante.pagina.getByText('29 de noviembre de 2026', { exact: true }).waitFor();
+    await visitante.pagina.getByText('30 de noviembre de 2026', { exact: true }).waitFor();
     assert.equal(await visitante.pagina.getByRole('button', { name: /mentor/i }).count(), 0, 'sin botón del mentor');
     assert.deepEqual(visitante.errores, []);
     await visitante.contexto.close();
   });
 
-  it('pedirlo otra vez muestra el mismo certificado', async () => {
-    const { contexto, pagina, servidorCuentas } = await alumnoConElCursoTerminado();
+  it('pedirlo otra vez muestra el mismo certificado, y el test final aprobado no se repite', async () => {
+    const { contexto, pagina, servidorCuentas } = await alumnoConElCursoTerminado({ aprobado: true });
     await pagina.goto(servidor.url + `#/curso/${curso.id}/certificado`);
     await pagina.getByText('Lucía García Pérez').waitFor();
     await pagina.goto(servidor.url + '#/progreso');
+    await boton(pagina, 'Test final y certificado').click();
+    await pagina.getByText('Ya has aprobado el test final de este curso.').waitFor();
     await boton(pagina, 'Consigue tu certificado').click();
     await pagina.getByText('Lucía García Pérez').waitFor();
     assert.equal(servidorCuentas.datos.certificados.size, 1);
@@ -1467,7 +1534,25 @@ describe('certificado del curso (H10)', () => {
     await hacerTest(pagina);
     await pagina.goto(servidor.url + '#/progreso');
     await pagina.getByText('Tu recorrido').first().waitFor();
+    assert.equal(await boton(pagina, 'Test final y certificado').count(), 0);
+    await contexto.close();
+  });
+
+  it('si suspende el test final, ve qué repasar y puede repetirlo; sin aprobarlo no hay certificado', async () => {
+    const { contexto, pagina, errores } = await alumnoConElCursoTerminado();
+    await pagina.goto(servidor.url + `#/curso/${curso.id}/certificado`);
+    await pagina.getByText('Aprueba el test final del curso para conseguir tu certificado.').waitFor();
+    await boton(pagina, 'Hacer el test final').click();
+
+    await responderTestFinal(pagina, { bien: false });
+    await pagina.getByRole('heading', { name: 'Esta vez no ha salido' }).waitFor();
+    await pagina.getByText('Has acertado 0 de 20. Necesitas 10 para aprobar.').waitFor();
+    await pagina.getByRole('button', { name: curso.lecciones[0].titulo }).waitFor();
     assert.equal(await boton(pagina, 'Consigue tu certificado').count(), 0);
+
+    await boton(pagina, 'Intentarlo de nuevo').click();
+    await pagina.getByRole('heading', { name: BANCO_EXAMEN[0].enunciado }).waitFor();
+    assert.deepEqual(errores, []);
     await contexto.close();
   });
 

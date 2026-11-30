@@ -8,10 +8,11 @@
 const FORMATO = /^R480(-[0-9A-HJKMNP-TV-Z]{4}){4}$/;
 
 /**
- * Qué ofrece Progreso cuando el curso termina: 'pedir' el certificado, 'sin_conexion' si la app funciona sin
- * backend (nadie podría verificarlo) o null si aún quedan lecciones por superar.
+ * Qué se ofrece con todas las lecciones superadas: 'pedir' el test final, que da el certificado (H11 y H10);
+ * 'sin_conexion' si la app funciona sin backend (nadie podría corregirlo ni verificarlo), o null si aún quedan
+ * lecciones por superar.
  */
-export function opcionCertificado(pendientes, conServidor) {
+export function opcionTestFinal(pendientes, conServidor) {
   if (pendientes > 0) return null;
   return conServidor ? 'pedir' : 'sin_conexion';
 }

@@ -30,6 +30,7 @@ import { PrevioSesion } from './pantallas/PrevioSesion.jsx';
 import { Progreso } from './pantallas/Progreso.jsx';
 import { SeleccionCurso } from './pantallas/SeleccionCurso.jsx';
 import { Sesion } from './pantallas/Sesion.jsx';
+import { TestFinal } from './pantallas/TestFinal.jsx';
 import { TestInicial } from './pantallas/TestInicial.jsx';
 import { Verificar } from './pantallas/Verificar.jsx';
 import { Mentor } from './pantallas/Mentor.jsx';
@@ -55,6 +56,7 @@ const RUTAS = [
   { patron: '/curso/:cursoId/leccion/:leccionId', Componente: Leccion },
   { patron: '/curso/:cursoId/hoy', Componente: PrevioSesion },
   { patron: '/curso/:cursoId/sesion/:paso', Componente: Sesion, sinBarra: true },
+  { patron: '/curso/:cursoId/test-final', Componente: TestFinal, sinBarra: true },
   { patron: '/curso/:cursoId/certificado', Componente: Certificado, sinBarra: true },
   { patron: '/verificar', Componente: Verificar, sinBarra: true },
   { patron: '/verificar/:codigo', Componente: Verificar, sinBarra: true },

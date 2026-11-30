@@ -11,7 +11,7 @@ const FORMATO = 'R480-XXXX-XXXX-XXXX-XXXX';
 
 /**
  * Verificación pública de un certificado (H10): cualquiera, sin cuenta, comprueba con el código que el certificado
- * existe y no se ha modificado. Solo muestra el nombre completo, el curso y la fecha.
+ * existe y no se ha modificado. Solo muestra el nombre completo, el curso y las fechas de finalización y de emisión.
  */
 export function Verificar({ codigo: codigoRuta, navegar }) {
   const codigo = codigoRuta ? normalizarCodigo(codigoRuta) : '';
@@ -93,7 +93,7 @@ export function Verificar({ codigo: codigoRuta, navegar }) {
   }
 
   if (resultado.certificado) {
-    const { nombreCompleto, cursoTitulo, emitidoEn } = resultado.certificado;
+    const { nombreCompleto, cursoTitulo, completadoEn, emitidoEn } = resultado.certificado;
     return (
       <Pantalla alVolver={salir} textoVolver="Ir a 480 Academy" titulo="Certificado válido">
         <p role="status" className={`${comun.aviso} ${comun.correcto}`}>
@@ -104,7 +104,11 @@ export function Verificar({ codigo: codigoRuta, navegar }) {
           <dd>{nombreCompleto}</dd>
           <dt className={comun.secundario}>Curso completado</dt>
           <dd>{cursoTitulo}</dd>
-          <dt className={comun.secundario}>Fecha</dt>
+          <dt className={comun.secundario}>Fecha de finalización</dt>
+          <dd>
+            <time dateTime={completadoEn}>{fechaCertificado(completadoEn)}</time>
+          </dd>
+          <dt className={comun.secundario}>Fecha de emisión</dt>
           <dd>
             <time dateTime={emitidoEn}>{fechaCertificado(emitidoEn)}</time>
           </dd>

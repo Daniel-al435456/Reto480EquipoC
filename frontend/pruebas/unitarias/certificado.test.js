@@ -6,23 +6,23 @@ import {
   enlaceVerificacion,
   fechaCertificado,
   normalizarCodigo,
-  opcionCertificado,
+  opcionTestFinal,
 } from '../../src/api/certificado.js';
 
 const CODIGO = 'R480-7K3M-Q9XA-2BHD-W5TZ';
 
-describe('cuándo se ofrece el certificado', () => {
+describe('cuándo se ofrecen el test final y el certificado', () => {
   it('con todas las lecciones superadas y conexión con la academia, se puede pedir', () => {
-    assert.equal(opcionCertificado(0, true), 'pedir');
+    assert.equal(opcionTestFinal(0, true), 'pedir');
   });
 
   it('sin backend (modo local) avisa de que necesita conexión, porque nadie podría verificarlo', () => {
-    assert.equal(opcionCertificado(0, false), 'sin_conexion');
+    assert.equal(opcionTestFinal(0, false), 'sin_conexion');
   });
 
   it('con alguna lección pendiente no se ofrece', () => {
-    assert.equal(opcionCertificado(1, true), null);
-    assert.equal(opcionCertificado(3, false), null);
+    assert.equal(opcionTestFinal(1, true), null);
+    assert.equal(opcionTestFinal(3, false), null);
   });
 });
 

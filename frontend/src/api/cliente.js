@@ -341,6 +341,14 @@ export const obtenerProgresoServidor = () => llamarCuenta('/api/progreso', 'GET'
 /** Envía una petición del progreso ({ metodo, ruta, cuerpo? }, de api/progreso.js). */
 export const enviarProgresoServidor = ({ metodo, ruta, cuerpo }) => llamarCuenta(ruta, metodo, cuerpo);
 
+/** Empieza un intento del test final (H11): preguntas al azar, sin las respuestas. */
+export const empezarExamenServidor = (cursoId) =>
+  llamarCuenta(`/api/cursos/${encodeURIComponent(cursoId)}/examen`, 'POST');
+
+/** Envía las respuestas de un intento del test final. Lo corrige el backend, una sola vez. */
+export const enviarExamenServidor = (intentoId, respuestas) =>
+  llamarCuenta(`/api/examenes/${encodeURIComponent(intentoId)}/respuestas`, 'POST', { respuestas });
+
 /** Emite el certificado del curso completado, o devuelve el que ya tenía (H10). */
 export const pedirCertificadoServidor = (cursoId) =>
   llamarCuenta(`/api/cursos/${encodeURIComponent(cursoId)}/certificado`, 'POST');

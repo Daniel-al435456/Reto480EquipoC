@@ -18,6 +18,8 @@ const OCULTO_EN = [
   '/verificar',
   '/verificar/:codigo',
   '/curso/:cursoId/certificado',
+  // En el test final el mentor no ayuda: no da respuestas del examen (SPEC §7).
+  '/curso/:cursoId/test-final',
   '/edad',
   '/consentimiento',
   '/alias',

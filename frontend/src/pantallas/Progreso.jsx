@@ -1,4 +1,4 @@
-import { opcionCertificado } from '../api/certificado.js';
+import { opcionTestFinal } from '../api/certificado.js';
 import { usaBackend } from '../api/cliente.js';
 import { leccionesPendientes } from '../api/planificador.js';
 import { Boton } from '../componentes/Boton.jsx';
@@ -57,7 +57,7 @@ export function Progreso({ navegar }) {
 
   const pendientes = leccionesPendientes(curso, estado.dominio, estado.completadas);
   const siguiente = pendientes[0];
-  const certificado = opcionCertificado(pendientes.length, usaBackend);
+  const certificado = opcionTestFinal(pendientes.length, usaBackend);
   const hechas = curso.lecciones.length - pendientes.length;
   const respuestas = estado.eventos.filter((e) => e.tipo === 'actividad_respondida');
   const aciertos = respuestas.filter((e) => e.correcta).length;
@@ -75,7 +75,8 @@ export function Progreso({ navegar }) {
       id: 'meta',
       titulo: 'Meta',
       clave: 'meta',
-      texto: pendientes.length === 0 ? '¡Curso completado!' : 'Curso completado',
+      // El curso se completa al aprobar el test final (H11), no al superar la última lección.
+      texto: pendientes.length === 0 ? '¡Lecciones superadas! Falta el test final' : 'Test final',
     },
   ];
 
@@ -89,11 +90,14 @@ export function Progreso({ navegar }) {
             Continuar con {siguiente.titulo}
           </Boton>
         ) : certificado === 'pedir' ? (
-          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/certificado`)}>
-            Consigue tu certificado
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/test-final`)}>
+            Test final y certificado
           </Boton>
         ) : (
-          <p>El certificado necesita conexión con la academia, y esta versión de la app funciona sin ella.</p>
+          <p>
+            El test final y el certificado necesitan conexión con la academia, y esta versión de la app funciona sin
+            ella.
+          </p>
         )
       }
     >

@@ -1,3 +1,5 @@
+import { opcionCertificado } from '../api/certificado.js';
+import { usaBackend } from '../api/cliente.js';
 import { leccionesPendientes } from '../api/planificador.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { IconoCheck, IconoMeta, IconoReproducir, IconoSaltar } from '../componentes/Iconos.jsx';
@@ -55,6 +57,7 @@ export function Progreso({ navegar }) {
 
   const pendientes = leccionesPendientes(curso, estado.dominio, estado.completadas);
   const siguiente = pendientes[0];
+  const certificado = opcionCertificado(pendientes.length, usaBackend);
   const hechas = curso.lecciones.length - pendientes.length;
   const respuestas = estado.eventos.filter((e) => e.tipo === 'actividad_respondida');
   const aciertos = respuestas.filter((e) => e.correcta).length;
@@ -81,10 +84,16 @@ export function Progreso({ navegar }) {
       antetitulo={curso.titulo}
       titulo="Tu recorrido"
       pie={
-        siguiente && (
+        siguiente ? (
           <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/hoy`)}>
             Continuar con {siguiente.titulo}
           </Boton>
+        ) : certificado === 'pedir' ? (
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/certificado`)}>
+            Consigue tu certificado
+          </Boton>
+        ) : (
+          <p>El certificado necesita conexión con la academia, y esta versión de la app funciona sin ella.</p>
         )
       }
     >

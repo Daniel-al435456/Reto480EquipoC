@@ -340,3 +340,11 @@ export const obtenerProgresoServidor = () => llamarCuenta('/api/progreso', 'GET'
 
 /** Envía una petición del progreso ({ metodo, ruta, cuerpo? }, de api/progreso.js). */
 export const enviarProgresoServidor = ({ metodo, ruta, cuerpo }) => llamarCuenta(ruta, metodo, cuerpo);
+
+/** Emite el certificado del curso completado, o devuelve el que ya tenía (H10). */
+export const pedirCertificadoServidor = (cursoId) =>
+  llamarCuenta(`/api/cursos/${encodeURIComponent(cursoId)}/certificado`, 'POST');
+
+/** Verifica un certificado por su código. Es pública: funciona sin sesión. */
+export const verificarCertificadoServidor = (codigo) =>
+  llamarCuenta(`/api/certificados/${encodeURIComponent(codigo)}`, 'GET');

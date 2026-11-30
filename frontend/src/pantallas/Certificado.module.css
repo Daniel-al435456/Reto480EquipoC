@@ -1,0 +1,94 @@
+.certificado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-1);
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: var(--color-superficie);
+  border: 2px solid var(--color-acento-tinta);
+  border-radius: 1.125rem;
+}
+
+.certificado p {
+  margin: 0;
+}
+
+.marca {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--color-acento-tinta);
+}
+
+.tipo {
+  font-size: var(--texto-mini);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-texto-suave);
+}
+
+.nombre,
+.curso {
+  font-size: var(--texto-titulo);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.verificacion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-1);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  width: 100%;
+  border-top: 1px solid var(--color-borde);
+  font-size: var(--texto-mini);
+  color: var(--color-texto-suave);
+}
+
+.codigo {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-acento-tinta);
+}
+
+.acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+}
+
+/* Al imprimir o guardar como PDF solo sale el certificado, con la dirección de verificación escrita. */
+@media print {
+  :global(body *) {
+    visibility: hidden;
+  }
+
+  .certificado,
+  .certificado * {
+    visibility: visible;
+  }
+
+  .certificado {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: #000;
+  }
+
+  .enlace::after {
+    content: ' (' attr(href) ')';
+    overflow-wrap: anywhere;
+  }
+}

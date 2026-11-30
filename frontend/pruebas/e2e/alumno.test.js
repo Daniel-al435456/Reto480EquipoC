@@ -32,6 +32,7 @@ function datosDelServidor() {
     progreso: new Map(), // email → { actual, cursos: { [cursoId]: progreso }, sesiones: Map(id → sesión) }
     siguienteToken: 1,
     siguienteSesion: 1,
+    certificados: new Map(), // código → { codigo, email, cursoId, cursoTitulo, nombreCompleto, emitidoEn }
     caido: false,
   };
 }
@@ -187,6 +188,34 @@ async function servidorDeCuentas(contexto, datos = datosDelServidor()) {
     }),
   );
   await contexto.route('**/api/eventos', (route) => conAlumno(route, () => responder(route, 204)));
+  // Certificado (H10): se emite con todas las lecciones superadas, uno por alumno y curso; verificarlo es público.
+  await contexto.route('**/api/cursos/*/certificado', (route) =>
+    conAlumno(route, (progreso, _cuerpo, [, , cursoId]) => {
+      const email = emailDe(route);
+      const existente = [...datos.certificados.values()].find((c) => c.email === email && c.cursoId === cursoId);
+      const { email: _, ...publico } = existente ?? {};
+      if (existente) return responder(route, 200, publico);
+      const { dominio, completadas } = delCurso(progreso, cursoId);
+      const curso = cursos.find((c) => c.id === cursoId);
+      if (!curso.lecciones.every((l) => dominio[l.id] || completadas.includes(l.id))) {
+        return error(route, 409, 'curso_no_completado');
+      }
+      const { nombre, apellidos } = cuentas.get(email).perfil;
+      const codigo = `R480-AAAA-BBBB-CCCC-${String(datos.certificados.size).padStart(4, '0')}`;
+      const certificado = { codigo, cursoId, cursoTitulo: curso.titulo, nombreCompleto: `${nombre} ${apellidos}`, emitidoEn: '2026-11-30T09:00:00Z' };
+      datos.certificados.set(codigo, { ...certificado, email });
+      return responder(route, 201, certificado);
+    }),
+  );
+  await contexto.route('**/api/certificados/*', (route) => {
+    registrar(route);
+    const codigo = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop());
+    if (codigo === 'R480-0000-0000-0000-0BAD') return error(route, 409, 'certificado_no_valido');
+    const certificado = datos.certificados.get(codigo);
+    if (!certificado) return error(route, 404, 'certificado_no_encontrado');
+    const { codigo: c, nombreCompleto, cursoTitulo, emitidoEn } = certificado;
+    return responder(route, 200, { codigo: c, nombreCompleto, cursoTitulo, emitidoEn });
+  });
 
   return { cuentas, tokens, peticiones, crear, datos };
 }
@@ -533,7 +562,7 @@ describe('PWA, accesibilidad y rendimiento', () => {
 
   it('cada pantalla pública tiene un solo h1 y no hay botones ni campos sin nombre', async () => {
     const { contexto, pagina } = await abrir();
-    for (const destino of ['/bienvenida', '/registro', '/entrar', '/legal/privacidad']) {
+    for (const destino of ['/bienvenida', '/registro', '/entrar', '/legal/privacidad', '/verificar']) {
       await pagina.goto(servidor.url + '#' + destino);
       await pagina.waitForTimeout(200);
       const revision = await pagina.evaluate(() => ({
@@ -1365,6 +1394,100 @@ describe('alta: volver desde la fecha de nacimiento', () => {
     await boton(pagina, 'Continuar').click();
     await pagina.getByText(/Debe tener al menos/).waitFor();
     assert.equal(await ruta(pagina), '/registro');
+    assert.deepEqual(errores, []);
+    await contexto.close();
+  });
+});
+
+describe('certificado del curso (H10)', () => {
+  const curso = cursos[0];
+
+  /** Alumno con todo el curso superado en el servidor, que entra desde un móvil nuevo. */
+  async function alumnoConElCursoTerminado() {
+    const primero = await abrir();
+    await completarAlta(primero.pagina);
+    await primero.contexto.close();
+    const { datos } = primero.servidorCuentas;
+    const todas = Object.fromEntries(curso.lecciones.map((l) => [l.id, true]));
+    datos.progreso.set('lucia@acme.es', {
+      actual: curso.id,
+      cursos: { [curso.id]: { testHecho: true, dominioTest: todas, dominio: { ...todas }, completadas: [] } },
+      sesiones: new Map(),
+    });
+    const movil = await abrir({ datos });
+    await entrar(movil.pagina, 'lucia@acme.es', 'clave1234');
+    await movil.pagina.waitForFunction(() => JSON.parse(localStorage.getItem('reto480-estado-v5') ?? '{}').testHecho === true);
+    return movil;
+  }
+
+  it('al terminar el curso, el alumno obtiene su certificado y cualquiera puede verificarlo con el enlace', async () => {
+    const { contexto, pagina, errores, servidorCuentas } = await alumnoConElCursoTerminado();
+    await pagina.goto(servidor.url + '#/progreso');
+    await pagina.getByText('¡Curso completado!').waitFor();
+    await boton(pagina, 'Consigue tu certificado').click();
+
+    await pagina.getByText('Lucía García Pérez').waitFor();
+    await pagina.getByText(curso.titulo, { exact: true }).waitFor();
+    await pagina.getByText('30 de noviembre de 2026').waitFor();
+    const [{ codigo }] = servidorCuentas.datos.certificados.values();
+    await pagina.getByText(codigo, { exact: true }).waitFor();
+    assert.ok(await boton(pagina, 'Guardar o imprimir').isVisible());
+    assert.equal(await pagina.getByRole('button', { name: /mentor/i }).count(), 0, 'sin botón del mentor');
+    const enlace = await pagina.getByRole('link', { name: /verificar/i }).getAttribute('href');
+    assert.equal(enlace, `${servidor.url}#/verificar/${codigo}`);
+    assert.deepEqual(errores, []);
+    await contexto.close();
+
+    // Otra persona, sin cuenta, abre el enlace.
+    const visitante = await abrir({ datos: servidorCuentas.datos });
+    await visitante.pagina.goto(enlace);
+    await visitante.pagina.getByRole('heading', { name: 'Certificado válido' }).waitFor();
+    await visitante.pagina.getByText('Lucía García Pérez').waitFor();
+    await visitante.pagina.getByText(curso.titulo, { exact: true }).waitFor();
+    assert.equal(await visitante.pagina.getByRole('button', { name: /mentor/i }).count(), 0, 'sin botón del mentor');
+    assert.deepEqual(visitante.errores, []);
+    await visitante.contexto.close();
+  });
+
+  it('pedirlo otra vez muestra el mismo certificado', async () => {
+    const { contexto, pagina, servidorCuentas } = await alumnoConElCursoTerminado();
+    await pagina.goto(servidor.url + `#/curso/${curso.id}/certificado`);
+    await pagina.getByText('Lucía García Pérez').waitFor();
+    await pagina.goto(servidor.url + '#/progreso');
+    await boton(pagina, 'Consigue tu certificado').click();
+    await pagina.getByText('Lucía García Pérez').waitFor();
+    assert.equal(servidorCuentas.datos.certificados.size, 1);
+    await contexto.close();
+  });
+
+  it('con el curso a medias no ofrece el certificado', async () => {
+    const { contexto, pagina } = await abrir();
+    await completarAlta(pagina);
+    await pagina.getByRole('button', { name: /Python desde cero/ }).click();
+    await hacerTest(pagina);
+    await pagina.goto(servidor.url + '#/progreso');
+    await pagina.getByText('Tu recorrido').first().waitFor();
+    assert.equal(await boton(pagina, 'Consigue tu certificado').count(), 0);
+    await contexto.close();
+  });
+
+  it('se puede escribir el código a mano, y uno inventado no es válido', async () => {
+    const { contexto, pagina, errores } = await abrir();
+    await pagina.goto(servidor.url + '#/verificar');
+    await pagina.getByLabel('Código del certificado').fill('r480-zzzz-zzzz-zzzz-zzzz');
+    await boton(pagina, 'Comprobar').click();
+    await pagina.getByRole('heading', { name: 'Certificado no encontrado' }).waitFor();
+    assert.equal(await ruta(pagina), '/verificar/R480-ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+
+    await pagina.goto(servidor.url + '#/verificar/R480-0000-0000-0000-0BAD');
+    await pagina.getByRole('heading', { name: 'Certificado no válido' }).waitFor();
+    await pagina.getByRole('alert').getByText(/no coinciden con los que se emitieron/).waitFor();
+
+    await pagina.goto(servidor.url + '#/verificar');
+    await pagina.getByLabel('Código del certificado').fill('hola');
+    await boton(pagina, 'Comprobar').click();
+    await pagina.getByText(/^Escribe el código completo/).waitFor();
+    assert.equal(await ruta(pagina), '/verificar');
     assert.deepEqual(errores, []);
     await contexto.close();
   });

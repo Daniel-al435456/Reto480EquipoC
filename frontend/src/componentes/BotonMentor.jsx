@@ -14,6 +14,10 @@ const OCULTO_EN = [
   '/registro',
   '/entrar',
   '/legal/:pagina',
+  // Certificado: la verificación es pública y el certificado se imprime.
+  '/verificar',
+  '/verificar/:codigo',
+  '/curso/:cursoId/certificado',
   '/edad',
   '/consentimiento',
   '/alias',

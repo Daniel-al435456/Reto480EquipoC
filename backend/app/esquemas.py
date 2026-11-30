@@ -336,6 +336,10 @@ class Progreso(EsquemaApi):
     completadas: list[str] = Field(
         description="Lecciones completadas, en el orden en que lo fueron"
     )
+    test_final_aprobado: bool = Field(
+        default=False,
+        description="Si aprobó el test final (H11): el curso está completado y tiene certificado",
+    )
 
 
 class EntradaResultadoTest(EsquemaApi):

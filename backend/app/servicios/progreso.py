@@ -118,12 +118,18 @@ def _progreso(bd: Conexion, alumno_id: int, curso_id: str) -> Progreso:
     lecciones = bd.execute(_DOMINIO, parametros).fetchall()
     hecho = bd.execute(_TEST_HECHO, parametros).fetchone()
     completadas = bd.execute(_COMPLETADAS, parametros).fetchall()
+    aprobado = bd.execute(
+        "SELECT completado_en IS NOT NULL AS aprobado FROM matriculas "
+        "WHERE alumno_id = %(alumno)s AND curso_id = %(curso)s",
+        parametros,
+    ).fetchone()
     return Progreso(
         curso_id=curso_id,
         test_hecho=bool(hecho and hecho["hecho"]),
         dominio_test={fila["id"]: True for fila in lecciones if fila["segun_test"]},
         dominio={fila["id"]: True for fila in lecciones if fila["ahora"]},
         completadas=[fila["leccion_id"] for fila in completadas],
+        test_final_aprobado=bool(aprobado and aprobado["aprobado"]),
     )
 
 

@@ -299,3 +299,27 @@ def test_demasiadas_respuestas_se_rechazan(
     examen = _empezar(cliente_bd, token).json()
     respuestas = {f"x-{i}": True for i in range(500)}
     assert _enviar(cliente_bd, token, examen["intentoId"], respuestas).status_code == 422
+
+
+# --- El progreso dice si ya aprobó (para ofrecer «Ver mi certificado») ------------------------
+
+
+def _test_final_aprobado(cliente: TestClient, token: str) -> bool:
+    respuesta = cliente.get("/api/progreso", headers=_con(token))
+    assert respuesta.status_code == 200, respuesta.json()
+    return bool(respuesta.json()["testFinalAprobado"])
+
+
+def test_el_progreso_dice_si_el_test_final_esta_aprobado(
+    cliente_bd: TestClient, examen_de_prueba: list[dict[str, Any]]
+) -> None:
+    token = _lecciones_superadas(cliente_bd)
+    assert _test_final_aprobado(cliente_bd, token) is False
+    _hacer(cliente_bd, token, examen_de_prueba, aciertos=9)
+    assert _test_final_aprobado(cliente_bd, token) is False
+    _hacer(cliente_bd, token, examen_de_prueba, aciertos=10)
+    assert _test_final_aprobado(cliente_bd, token) is True
+
+
+def test_sin_curso_el_test_final_no_esta_aprobado(cliente_bd: TestClient) -> None:
+    assert _test_final_aprobado(cliente_bd, _alta(cliente_bd)) is False

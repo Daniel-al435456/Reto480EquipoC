@@ -127,6 +127,21 @@ def _progreso(bd: Conexion, alumno_id: int, curso_id: str) -> Progreso:
     )
 
 
+def curso_completado(bd: Conexion, alumno_id: int, curso_id: str) -> bool:
+    """Si el alumno tiene superadas todas las lecciones del curso, y el curso tiene alguna.
+
+    Una lección está superada si la domina o la ha completado en una sesión: la misma regla que
+    `leccionesPendientes` del frontend, que muestra «¡Curso completado!» en Progreso.
+    """
+    estado = _progreso(bd, alumno_id, curso_id)
+    lecciones = bd.execute(
+        "SELECT le.id FROM lecciones le JOIN videos v ON v.id = le.video_id WHERE v.curso_id = %s",
+        (curso_id,),
+    ).fetchall()
+    superadas = set(estado.dominio) | set(estado.completadas)
+    return bool(lecciones) and all(fila["id"] in superadas for fila in lecciones)
+
+
 def obtener_progreso(alumno_id: int) -> Progreso:
     """El progreso en el curso actual, o vacío si el alumno no se ha matriculado en ninguno."""
     with conexion() as bd:

@@ -431,3 +431,22 @@ class EntradaEvento(EsquemaApi):
         ):
             raise ValueError("sesion_iniciada necesita el curso y los minutos de la sesión")
         return self
+
+
+class VerificacionCertificado(EsquemaApi):
+    """Lo que muestra la página pública de verificación de un certificado (H10).
+
+    Solo el nombre completo, el curso y la fecha: nunca el correo, la empresa ni la fecha de
+    nacimiento.
+    """
+
+    codigo: str
+    nombre_completo: str
+    curso_titulo: str
+    emitido_en: datetime = Field(description="Fecha de emisión, en UTC")
+
+
+class Certificado(VerificacionCertificado):
+    """El certificado de un curso completado, para el alumno que lo ha obtenido."""
+
+    curso_id: str

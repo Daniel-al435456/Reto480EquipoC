@@ -45,6 +45,8 @@ camelCase, como los usa el frontend (`leccionId`, `esMenor`). Detalle y pruebas 
 | `PUT /api/sesiones/{id}/lecciones/{leccion_id}` | Marca una lección de la sesión como completada | |
 | `PATCH /api/sesiones/{id}` | Termina la sesión: `completada` o `abandonada` | |
 | `POST /api/eventos` | Guarda un evento de aprendizaje | Solo los tipos de la lista, sin texto libre |
+| `POST /api/cursos/{curso_id}/certificado` | Emite el certificado del curso completado (H10): 201, o 200 con el mismo si ya existía | 409 `curso_no_completado` si falta alguna lección por superar; 503 sin `CERTIFICADOS_CLAVE` |
+| `GET /api/certificados/{codigo}` | Verifica un certificado. Pública, sin sesión | Solo nombre completo, curso y fecha. 404 si no existe; 409 `certificado_no_valido` si la firma no coincide |
 
 ### Cuenta y sesión
 
@@ -119,6 +121,10 @@ la contraseña):
   (o en las variables de Render). Al arrancar, la terminal dice si hay IA o no. Los modelos se
   pueden cambiar con `MODELO_DIAGNOSTICO`, `MODELO_MENTOR` y `MODELO_CORRECCION`. Cómo funciona todo, en
   [docs/ia.md](../docs/ia.md).
+- La clave `CERTIFICADOS_CLAVE` firma los certificados (H10); sin ella no se emiten ni se verifican.
+  Cualquier texto largo y aleatorio sirve, por ejemplo el que da
+  `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. No se cambia una vez en uso: con
+  otra clave, los certificados ya emitidos dejan de verificarse.
 
 ## Puesta en marcha del servidor
 

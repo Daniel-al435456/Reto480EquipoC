@@ -38,6 +38,8 @@ def sin_base_de_datos(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     _usar_base_de_datos(monkeypatch, "")
     # Ninguna prueba llama a la IA de verdad, aunque haya una clave en backend/.env.
     monkeypatch.setenv("GROQ_API_KEY", "")
+    # Ni firma certificados con la clave de backend/.env: la pone quien la necesita.
+    monkeypatch.setenv("CERTIFICADOS_CLAVE", "")
     obtener_configuracion.cache_clear()
     yield
     obtener_configuracion.cache_clear()

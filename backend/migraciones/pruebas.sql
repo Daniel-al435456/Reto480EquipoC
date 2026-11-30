@@ -6,7 +6,8 @@
 \set QUIET 1
 
 -- Ejecuta una sentencia que debe fallar con un código de error concreto de PostgreSQL:
--- 23502 = falta un valor obligatorio, 23503 = clave foránea, 23505 = valor repetido, 23514 = CHECK.
+-- 23502 = falta un valor obligatorio, 23503 = clave foránea, 23505 = valor repetido, 23514 = CHECK,
+-- 23001 = borrado impedido por ON DELETE RESTRICT, P0001 = error lanzado por un trigger.
 CREATE FUNCTION pg_temp.debe_fallar(sentencia text, codigo text, descripcion text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -31,15 +32,15 @@ BEGIN
   RAISE NOTICE 'ok   %', descripcion;
 END $$;
 
--- 1. Existen las 20 tablas del modelo.
+-- 1. Existen las 21 tablas del modelo.
 SELECT pg_temp.comprobar(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_name IN (
      'empresas', 'identidades', 'alumnos', 'cursos', 'videos', 'lecciones', 'conceptos',
      'lecciones_conceptos', 'preguntas', 'opciones_pregunta', 'palabras_clave', 'recursos',
      'matriculas', 'dominios', 'sesiones', 'sesiones_lecciones', 'eventos', 'mensajes_mentor',
-     'derivaciones', 'accesos')) = 20,
-  'existen las 20 tablas del modelo');
+     'derivaciones', 'accesos', 'certificados')) = 21,
+  'existen las 21 tablas del modelo');
 
 -- Datos de ejemplo válidos: si alguno falla, el esquema rechaza datos correctos.
 INSERT INTO empresas (nombre) VALUES ('Empresa de prueba');
@@ -227,9 +228,55 @@ SELECT pg_temp.comprobar(
   = ARRAY['actualizado_en', 'alumno_id', 'caduca_en', 'creado_en', 'hash_token', 'id'],
   'un acceso guarda el resumen del token, nunca el token');
 
+-- 9. Certificados de curso completado (H10, migración 005).
+INSERT INTO alumnos (alias) VALUES ('Garza3');
+INSERT INTO identidades (alumno_id, empresa_id, nombre, apellidos, email, hash_contrasena, fecha_nacimiento, privacidad_aceptada_en)
+  SELECT id, 1, 'Luis', 'Martín', 'luis@ejemplo.com', 'h', '1999-03-02', now() FROM alumnos WHERE alias = 'Garza3';
+INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-7K3M-Q9XA-2BHD-W5TZ', id, 'python-desde-cero', 'Ana López', 'Python desde cero',
+         repeat('ab', 32), '2026-11-30 10:00:00+01'
+  FROM identidades WHERE alumno_id = 1;
+SELECT pg_temp.comprobar((SELECT count(*) = 1 FROM certificados), 'se guarda un certificado válido');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-7K3M-Q9XA-2BHD-W5TZ', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23505',
+  'dos certificados no pueden tener el mismo código');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', id, 'python-desde-cero', 'Ana', 'Python', repeat('cd', 32), now()
+  FROM identidades WHERE alumno_id = 1$$, '23505',
+  'un alumno tiene un solo certificado por curso');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-1234-ILOU-0000-0000', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
+  'un código con formato no válido se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', 'Otra', 'Python', 'firma-inventada', now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
+  'una firma que no es un HMAC-SHA256 en hexadecimal se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', '  ', 'Python', repeat('cd', 32), now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
+  'un certificado sin nombre se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'no-existe', 'Otra', 'Python', repeat('cd', 32), now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23503',
+  'un certificado debe ser de un curso existente');
+SELECT pg_temp.debe_fallar($$UPDATE certificados SET nombre_completo = 'Otra persona'$$, 'P0001',
+  'un certificado no se puede modificar');
+SELECT pg_temp.debe_fallar($$UPDATE certificados SET creado_en = now()$$, 'P0001',
+  'la fecha de un certificado no se puede cambiar');
+SELECT pg_temp.debe_fallar($$DELETE FROM cursos WHERE id = 'python-desde-cero'$$, '23001',
+  'un curso con certificados emitidos no se puede borrar');
+SELECT pg_temp.comprobar(
+  (SELECT array_agg(column_name::text ORDER BY column_name) FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'certificados')
+  = ARRAY['codigo', 'creado_en', 'curso_id', 'curso_titulo', 'firma', 'id', 'identidad_id', 'nombre_completo'],
+  'el certificado no guarda el correo, la empresa ni la fecha de nacimiento');
+
 DELETE FROM alumnos WHERE id = 1;
 SELECT pg_temp.comprobar(
   (SELECT count(*) FROM identidades WHERE alumno_id = 1) + (SELECT count(*) FROM eventos WHERE alumno_id = 1)
   + (SELECT count(*) FROM mensajes_mentor WHERE alumno_id = 1) + (SELECT count(*) FROM sesiones WHERE alumno_id = 1)
-  + (SELECT count(*) FROM derivaciones WHERE alumno_id = 1) + (SELECT count(*) FROM accesos WHERE alumno_id = 1) = 0,
+  + (SELECT count(*) FROM derivaciones WHERE alumno_id = 1) + (SELECT count(*) FROM accesos WHERE alumno_id = 1)
+  + (SELECT count(*) FROM certificados) = 0,
   'eliminar un alumno borra todos sus datos');

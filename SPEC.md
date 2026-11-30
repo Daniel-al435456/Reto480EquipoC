@@ -69,6 +69,7 @@ Aprobadas el 24/11/2026 ([propuesta P2](propuestas/README.md#p2-historias-de-usu
 | H7 | alumno | consultar dudas al mentor y solicitar un tutor | sentirme acompañado | Deseable | El mentor responde con contenido del curso y cita el fragmento. La opción "Hablar con un tutor" registra la derivación. |
 | H8 | alumno, o su familia si es menor | conocer y borrar los datos que usa la IA | confiar en la plataforma | Deseable | La pantalla de privacidad muestra los datos enviados a la IA. La opción de borrado elimina el historial del mentor. |
 | H9 | alumno | acceder al mentor desde cualquier pantalla mediante un símbolo de IA | resolver dudas sin perder el punto en el que estoy | Deseable | Botón visible en todas las pantallas salvo el test inicial y la bienvenida. Abre el chat con la lección actual como contexto. |
+| H10 | alumno que termina un curso | obtener un certificado con un código que cualquiera pueda comprobar | acreditar que lo he completado | Por decidir | Se obtiene con todas las lecciones superadas (completadas o dominadas en el test) y lo emite el backend. Código aleatorio único, uno por alumno y curso. No se puede modificar: guarda nombre, curso y fecha al emitirse, la base de datos impide cambiarlo y una firma del servidor detecta alteraciones. Una página pública lo verifica con el código y solo muestra nombre completo, curso y fecha. Se guarda como PDF desde el navegador. |
 | — | tutor | consultar un panel de alumnos en riesgo | priorizar mi dedicación | Fuera de alcance | El cliente ha solicitado centrar el prototipo en el alumno. Se plantea como evolución. |
 
 ---
@@ -117,7 +118,7 @@ flowchart LR
 
 ## 6. Modelo de datos y flujo hacia la IA
 
-Aprobado el 24/11/2026 ([propuesta P3](propuestas/datos-y-privacidad.md#modelo-de-datos-y-flujo-hacia-la-ia), con el diagrama entidad-relación) y actualizado el 27/11/2026 con el aviso de Lección (migración 002), Derivación (migración 003) y el puesto y Acceso (migración 004).
+Aprobado el 24/11/2026 ([propuesta P3](propuestas/datos-y-privacidad.md#modelo-de-datos-y-flujo-hacia-la-ia), con el diagrama entidad-relación) y actualizado el 27/11/2026 con el aviso de Lección (migración 002), Derivación (migración 003), el puesto y Acceso (migración 004), y el 30/11/2026 con Certificado (migración 005, H10).
 
 ![Diagrama entidad-relación de la base de datos](docs/img/modelo-entidad-relacion.jpg)
 
@@ -135,6 +136,7 @@ Derivación también se relaciona con Curso y Lección (0..1 : N), que no se dib
 | Dominio (Alumno – Concepto) | Nivel por concepto | Sí, agregado |
 | Evento, Sesión | Respuestas, vídeos vistos, sesiones | Solo eventos recientes agregados |
 | MensajeMentor | Conversación con el mentor, ya filtrada | Sí; se elimina a los 90 días |
+| Certificado | Certificado de un curso completado (H10): código aleatorio único, copia del nombre completo, el curso y la fecha al emitirse, y firma del servidor. Cuelga de Identidad, no de Alumno, y se borra con ella. No se puede modificar | Nunca |
 | Derivación | Petición de hablar con un tutor de la academia (H7): motivo (la pide el alumno, el mentor ante señales de malestar o el respaldo cuando la IA no responde), estado (pendiente o atendida) y, si los hay, curso y lección. No guarda el texto de la consulta. Se conserva mientras exista el alumno | Nunca |
 
 **Cómo se cumple la condición de privacidad**
@@ -220,5 +222,7 @@ Según las prioridades aprobadas en [§4](#4-historias-de-usuario):
 | Sí, imprescindible | H1 test inicial, H2 itinerario sin lo que ya domina, H3 modo sin audio, H4 sesión de 5, 10 o 20 minutos, H5 comprobaciones, H6 mentor proactivo |
 | Si da tiempo (deseable) | H7 dudas al mentor y tutor humano, H8 datos que usa la IA y borrado, H9 mentor desde cualquier pantalla |
 | No | Panel de tutores: el cliente pidió centrar el prototipo en el alumno |
+
+H10, el certificado, lo pidió el cliente el 30/11/2026, después de fijar este alcance; su prioridad está por decidir.
 
 Del mentor proactivo se implementan las señales de bloqueo (2 fallos seguidos) y abandono; inactividad y racha quedan para después. Sin ellas el mentor sigue respondiendo cuando el alumno pregunta.

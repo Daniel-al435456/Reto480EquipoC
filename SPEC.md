@@ -182,24 +182,51 @@ Aprobado el 24/11/2026 ([propuesta P4](propuestas/README.md#p4-contenido-del-cur
 
 Aprobado el 24/11/2026 ([propuesta P1, "Coste estimado"](propuestas/README.md#coste-estimado)).
 
-**En el prototipo:** el diagnóstico y el mentor no tienen coste (plan gratuito de Groq). El único gasto es preparar el contenido de los vídeos de la demo con Claude: unos céntimos, una sola vez.
+Este cálculo de referencia separa la preparación del curso —un gasto puntual— del uso interactivo, que crece con la actividad de los alumnos. Las cifras son aproximadas y usan las tarifas públicas consultadas el 30/11/2026; deben revisarse al contratar el servicio.
 
-**En producción con un proveedor de pago** (estimación con Claude Haiku 5.5 para el tiempo real y Sonnet 5.5 por lotes para el Preparador):
+### Preparación del contenido: coste puntual
 
-| Hipótesis para un alumno activo medio | Coste |
-|---|---|
-| 12 sesiones al mes, 4 intervenciones del mentor por sesión (48 llamadas), unos 3.000 tokens de entrada (la mitad en caché) y 250 de salida por llamada, y un diagnóstico al mes | **≈ 0,015 USD por alumno y mes** |
-| Con margen ×3 para uso intensivo | **≈ 0,05 USD por alumno y mes** |
-| 1.200 alumnos | Entre 18 y 60 USD al mes |
-| Preparación única de los 400 vídeos del catálogo | Unos 13 USD en total |
+El agente Preparador transforma cada vídeo en fragmentos, resúmenes, actividades y preguntas. Se ejecuta una vez por vídeo y el material resultante se reutiliza para todos los alumnos.
 
-**Cómo se reduce:**
-- El contenido se genera una vez por vídeo, no por alumno.
-- El planificador y el detector de señales no usan IA.
-- Las instrucciones del mentor se guardan en caché.
-- El contexto del mentor se limita a unos 8.000 tokens.
-- Máximo 30 mensajes al día por alumno.
-- Se reutilizan las respuestas frecuentes por fragmento.
+Para 400 vídeos, suponiendo unos 8.000 tokens de entrada y 5.000 de salida por vídeo:
+
+| Opción | Tarifa por millón de tokens | Cálculo | Coste puntual |
+|---|---|---|---:|
+| Claude Sonnet 5.5 por lotes | 1 USD de entrada y 5 USD de salida | 400 × (8.000 × 1 + 5.000 × 5) / 1.000.000 | **≈ 13 USD** |
+
+La estimación usa el precio por lotes, que es la mitad de la tarifa estándar de Sonnet 5.5. No incluye el tiempo de revisión humana ni el cómputo de transcripción local.
+
+### Uso interactivo: coste por alumno y mes
+
+Como referencia de actividad media se consideran 12 sesiones al mes, 4 intervenciones del Mentor por sesión (48 llamadas), 3.000 tokens de entrada y 250 de salida por llamada, y un Diagnóstico mensual de 4.000 tokens de entrada y 800 de salida. Se incluyen Mentor y Diagnóstico; no se incluyen las correcciones con IA, cuyo volumen depende de cuántas respuestas escritas requieran corrección semántica. El planificador y el detector de señales son deterministas y no generan llamadas a modelos.
+
+**Opción actual del prototipo: Groq.** Aprovechamos su plan gratuito para el prototipo. Se usa `gpt-oss-120b` para el Mentor y `gpt-oss-20b` para el Diagnóstico y la Corrección. Tarifas públicas de Groq: 0,15/0,60 USD por millón de tokens de entrada/salida para `gpt-oss-120b`, y 0,075/0,30 USD para `gpt-oss-20b`.
+
+| Concepto | Cálculo | USD por alumno y mes |
+|---|---|---:|
+| Mentor | 48 × (3.000 × 0,15 + 250 × 0,60) / 1.000.000 | 0,0288 |
+| Diagnóstico | (4.000 × 0,075 + 800 × 0,30) / 1.000.000 | 0,00054 |
+| **Total estimado con Groq** | | **≈ 0,03** |
+| **Escenario de uso ×3** | | **≈ 0,09** |
+
+Para 1.200 alumnos, equivale aproximadamente a **35 USD al mes** en el escenario medio o **106 USD** con un volumen de uso tres veces mayor.
+
+**Opción futura propuesta: Claude.** Si se prioriza la calidad de las respuestas, puede evaluarse Claude Haiku 5.5 para el Mentor y el Diagnóstico. Sus tarifas son 0,10 USD por millón de tokens de entrada, 0,01 por millón de tokens leídos de caché y 0,50 por millón de tokens de salida. Se supone, de forma optimista, que la mitad de la entrada del Mentor se reutiliza desde la caché; el Diagnóstico se calcula sin caché.
+
+| Concepto | Cálculo | USD por alumno y mes |
+|---|---|---:|
+| Mentor, entrada sin caché | 48 × 1.500 × 0,10 / 1.000.000 | 0,0072 |
+| Mentor, entrada leída de caché | 48 × 1.500 × 0,01 / 1.000.000 | 0,00072 |
+| Mentor, salida | 48 × 250 × 0,50 / 1.000.000 | 0,006 |
+| Diagnóstico | (4.000 × 0,10 + 800 × 0,50) / 1.000.000 | 0,0008 |
+| **Total estimado con Claude** | | **≈ 0,015** |
+| **Escenario de uso ×3** | | **≈ 0,044** |
+
+Para 1.200 alumnos, equivale aproximadamente a **18 USD al mes** en el escenario medio o **53 USD** con un volumen de uso tres veces mayor. La estimación de Claude supone que la caché de instrucciones está configurada y genera lecturas reutilizables; no incluye el coste de escribir o renovar esa caché, por lo que es orientativa.
+
+El consumo real depende del tamaño del historial y del contexto enviado, de la longitud de las respuestas, de las correcciones y de las tarifas y condiciones del plan contratado. El diseño prevé un límite de 30 mensajes diarios por alumno para acotar el uso; las tarifas pueden cambiar y el coste debe revisarse con datos de consumo reales.
+
+**Referencias de tarifas:** [modelos y precios de Groq](https://console.groq.com/docs/models) · [precios de Anthropic](https://platform.claude.com/docs/en/about-claude/pricing).
 
 ---
 

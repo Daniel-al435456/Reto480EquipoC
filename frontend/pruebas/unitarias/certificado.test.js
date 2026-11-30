@@ -20,6 +20,14 @@ describe('cuándo se ofrecen el test final y el certificado', () => {
     assert.equal(opcionTestFinal(0, false), 'sin_conexion');
   });
 
+  it('con el test final aprobado, se ofrece ver el certificado directamente', () => {
+    assert.equal(opcionTestFinal(0, true, true), 'certificado');
+  });
+
+  it('mientras no se sabe si lo aprobó (aún no ha respondido el servidor), se ofrece el test final', () => {
+    assert.equal(opcionTestFinal(0, true, null), 'pedir');
+  });
+
   it('con alguna lección pendiente no se ofrece', () => {
     assert.equal(opcionTestFinal(1, true), null);
     assert.equal(opcionTestFinal(3, false), null);

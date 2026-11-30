@@ -240,7 +240,10 @@ async function servidorDeCuentas(contexto, datos = datosDelServidor()) {
       const falladas = BANCO_EXAMEN.filter((p) => cuerpo.respuestas[p.id] !== p.correcta);
       const aciertos = BANCO_EXAMEN.length - falladas.length;
       const aprobado = aciertos >= 10;
-      if (aprobado) datos.aprobados.add(`${intento.email}|${intento.cursoId}`);
+      if (aprobado) {
+        datos.aprobados.add(`${intento.email}|${intento.cursoId}`);
+        delCurso(_progreso, intento.cursoId).testFinalAprobado = true;
+      }
       return responder(route, 200, {
         aciertos,
         total: BANCO_EXAMEN.length,
@@ -1464,7 +1467,9 @@ describe('certificado del curso (H10)', () => {
     const todas = Object.fromEntries(curso.lecciones.map((l) => [l.id, true]));
     datos.progreso.set('lucia@acme.es', {
       actual: curso.id,
-      cursos: { [curso.id]: { testHecho: true, dominioTest: todas, dominio: { ...todas }, completadas: [] } },
+      cursos: {
+        [curso.id]: { testHecho: true, dominioTest: todas, dominio: { ...todas }, completadas: [], testFinalAprobado: aprobado },
+      },
       sesiones: new Map(),
     });
     if (aprobado) datos.aprobados.add(`lucia@acme.es|${curso.id}`);
@@ -1518,8 +1523,7 @@ describe('certificado del curso (H10)', () => {
     const { contexto, pagina, servidorCuentas } = await alumnoConElCursoTerminado({ aprobado: true });
     await pagina.goto(servidor.url + `#/curso/${curso.id}/certificado`);
     await pagina.getByText('Lucía García Pérez').waitFor();
-    await pagina.goto(servidor.url + '#/progreso');
-    await boton(pagina, 'Test final y certificado').click();
+    await pagina.goto(servidor.url + `#/curso/${curso.id}/test-final`);
     await pagina.getByText('Ya has aprobado el test final de este curso.').waitFor();
     await boton(pagina, 'Consigue tu certificado').click();
     await pagina.getByText('Lucía García Pérez').waitFor();
@@ -1535,6 +1539,21 @@ describe('certificado del curso (H10)', () => {
     await pagina.goto(servidor.url + '#/progreso');
     await pagina.getByText('Tu recorrido').first().waitFor();
     assert.equal(await boton(pagina, 'Test final y certificado').count(), 0);
+    await contexto.close();
+  });
+
+  it('con el test final aprobado, Progreso y Hoy dan el curso por completado y llevan al certificado', async () => {
+    const { contexto, pagina, errores } = await alumnoConElCursoTerminado({ aprobado: true });
+    await pagina.goto(servidor.url + '#/progreso');
+    await pagina.getByText('¡Curso completado!').waitFor();
+    assert.equal(await boton(pagina, 'Test final y certificado').count(), 0);
+    await boton(pagina, 'Ver mi certificado').click();
+    await pagina.getByText('Lucía García Pérez').waitFor();
+
+    await pagina.goto(servidor.url + `#/curso/${curso.id}/hoy`);
+    await pagina.getByRole('heading', { name: '¡Curso completado!' }).waitFor();
+    await boton(pagina, 'Ver mi certificado').waitFor();
+    assert.deepEqual(errores, []);
     await contexto.close();
   });
 

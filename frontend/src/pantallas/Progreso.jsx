@@ -6,6 +6,7 @@ import { IconoCheck, IconoMeta, IconoReproducir, IconoSaltar } from '../componen
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { useEstado } from '../hooks/useEstado.jsx';
 import { useCurso } from '../hooks/useCurso.js';
+import { useTestFinalAprobado } from '../hooks/useTestFinalAprobado.js';
 import estilos from './Progreso.module.css';
 
 const ESTADOS = {
@@ -43,6 +44,9 @@ function caminoZigzag(etapas) {
 export function Progreso({ navegar }) {
   const { estado } = useEstado();
   const curso = useCurso(estado.cursoId);
+  const todasSuperadas =
+    Boolean(curso && estado.testHecho) && leccionesPendientes(curso, estado.dominio, estado.completadas).length === 0;
+  const aprobado = useTestFinalAprobado(estado.cursoId, todasSuperadas && usaBackend);
 
   if (!curso || !estado.testHecho) {
     return (
@@ -57,7 +61,7 @@ export function Progreso({ navegar }) {
 
   const pendientes = leccionesPendientes(curso, estado.dominio, estado.completadas);
   const siguiente = pendientes[0];
-  const certificado = opcionTestFinal(pendientes.length, usaBackend);
+  const certificado = opcionTestFinal(pendientes.length, usaBackend, aprobado);
   const hechas = curso.lecciones.length - pendientes.length;
   const respuestas = estado.eventos.filter((e) => e.tipo === 'actividad_respondida');
   const aciertos = respuestas.filter((e) => e.correcta).length;
@@ -76,7 +80,8 @@ export function Progreso({ navegar }) {
       titulo: 'Meta',
       clave: 'meta',
       // El curso se completa al aprobar el test final (H11), no al superar la última lección.
-      texto: pendientes.length === 0 ? '¡Lecciones superadas! Falta el test final' : 'Test final',
+      texto:
+        pendientes.length > 0 ? 'Test final' : aprobado ? '¡Curso completado!' : '¡Lecciones superadas! Falta el test final',
     },
   ];
 
@@ -88,6 +93,10 @@ export function Progreso({ navegar }) {
         siguiente ? (
           <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/hoy`)}>
             Continuar con {siguiente.titulo}
+          </Boton>
+        ) : certificado === 'certificado' ? (
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/certificado`)}>
+            Ver mi certificado
           </Boton>
         ) : certificado === 'pedir' ? (
           <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/test-final`)}>

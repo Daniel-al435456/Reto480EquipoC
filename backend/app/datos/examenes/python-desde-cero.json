@@ -1,0 +1,687 @@
+{
+  "cursoId": "python-desde-cero",
+  "nota": "Test final (H11, issue #78). Versiones reformuladas de las preguntas del test inicial y de las de verdadero o falso de las lecciones. Solo las lee el backend: nunca se envían las respuestas al frontend.",
+  "preguntas": [
+    {
+      "id": "final-01",
+      "leccionId": "compilador-interprete",
+      "tipo": "test",
+      "enunciado": "Guardas un programa de Python en un archivo. ¿Qué extensión le pones?",
+      "opciones": [
+        ".exe",
+        ".python",
+        ".py",
+        ".pt"
+      ],
+      "correcta": 2
+    },
+    {
+      "id": "final-02",
+      "leccionId": "que-es-una-variable",
+      "tipo": "test",
+      "enunciado": "¿Qué nombre de variable acepta Python sin dar error?",
+      "opciones": [
+        "2precio",
+        "precio-final",
+        "precio final",
+        "precio_final"
+      ],
+      "correcta": 3
+    },
+    {
+      "id": "final-03",
+      "leccionId": "anadir-texto",
+      "tipo": "test",
+      "enunciado": "Con saludo = \"Buenos días\", ¿qué devuelve saludo[0:6]?",
+      "opciones": [
+        "\"Buenos\"",
+        "\"Buenos \"",
+        "\"uenos \"",
+        "\"días\""
+      ],
+      "correcta": 0
+    },
+    {
+      "id": "final-04",
+      "leccionId": "suma-resta-multiplicacion",
+      "tipo": "test",
+      "enunciado": "¿Qué resultado da 17 % 5 en Python?",
+      "opciones": [
+        "3",
+        "2",
+        "3.4",
+        "12"
+      ],
+      "correcta": 1
+    },
+    {
+      "id": "final-05",
+      "leccionId": "tipos-de-datos",
+      "tipo": "test",
+      "enunciado": "¿De qué tipo es el valor 0.5?",
+      "opciones": [
+        "str",
+        "int",
+        "bool",
+        "float"
+      ],
+      "correcta": 3
+    },
+    {
+      "id": "final-06",
+      "leccionId": "pedir-datos",
+      "tipo": "test",
+      "enunciado": "El programa hace edad = input() y el usuario escribe 7. ¿Qué guarda edad?",
+      "opciones": [
+        "El texto \"7\"",
+        "El número entero 7",
+        "El número decimal 7.0",
+        "Nada: da un error"
+      ],
+      "correcta": 0
+    },
+    {
+      "id": "final-07",
+      "leccionId": "que-es-un-if",
+      "tipo": "test",
+      "enunciado": "¿Cómo sabe Python qué líneas van dentro de un if?",
+      "opciones": [
+        "Por el punto y coma final",
+        "Porque van entre llaves { }",
+        "Por la sangría",
+        "Porque terminan con end"
+      ],
+      "correcta": 2
+    },
+    {
+      "id": "final-08",
+      "leccionId": "que-es-if-else",
+      "tipo": "test",
+      "enunciado": "¿Con qué palabra empieza el bloque que se ejecuta si la condición del if es falsa?",
+      "opciones": [
+        "then",
+        "else",
+        "except",
+        "otherwise"
+      ],
+      "correcta": 1
+    },
+    {
+      "id": "final-09",
+      "leccionId": "que-es-elif",
+      "tipo": "test",
+      "enunciado": "Para comprobar una segunda condición cuando la primera no se cumple, Python usa…",
+      "opciones": [
+        "elif",
+        "elseif",
+        "else if",
+        "orif"
+      ],
+      "correcta": 0
+    },
+    {
+      "id": "final-10",
+      "leccionId": "que-es-anidada",
+      "tipo": "test",
+      "enunciado": "¿Qué describe mejor una condicional anidada?",
+      "opciones": [
+        "Un if que no tiene else",
+        "Un if escrito dentro del bloque de otro if",
+        "Dos comparaciones unidas con or",
+        "Un if que se repite en bucle"
+      ],
+      "correcta": 1
+    },
+    {
+      "id": "final-11",
+      "leccionId": "operadores-relacionales",
+      "tipo": "test",
+      "enunciado": "¿Con qué operador se comprueba que dos valores no son iguales?",
+      "opciones": [
+        "=/=",
+        "<>",
+        "=!",
+        "!="
+      ],
+      "correcta": 3
+    },
+    {
+      "id": "final-12",
+      "leccionId": "operador-and",
+      "tipo": "test",
+      "enunciado": "La condición a and b es verdadera…",
+      "opciones": [
+        "cuando al menos una de las dos es verdadera",
+        "cuando las dos son falsas",
+        "solo cuando las dos son verdaderas",
+        "siempre"
+      ],
+      "correcta": 2
+    },
+    {
+      "id": "final-13",
+      "leccionId": "que-es-python",
+      "tipo": "vf",
+      "enunciado": "Antes de ejecutar un programa de Python hay que compilarlo a mano, como en C.",
+      "correcta": false
+    },
+    {
+      "id": "final-14",
+      "leccionId": "que-es-python",
+      "tipo": "vf",
+      "enunciado": "En Python no hace falta declarar el tipo de una variable al crearla.",
+      "correcta": true
+    },
+    {
+      "id": "final-15",
+      "leccionId": "instalar-windows-macos",
+      "tipo": "vf",
+      "enunciado": "Al instalar Python en Windows es recomendable dejar sin marcar la opción \"Add Python to PATH\".",
+      "correcta": false
+    },
+    {
+      "id": "final-16",
+      "leccionId": "instalar-linux-idle",
+      "tipo": "vf",
+      "enunciado": "En Linux siempre hay que instalar Python a mano, porque nunca viene incluido.",
+      "correcta": false
+    },
+    {
+      "id": "final-17",
+      "leccionId": "compilador-interprete",
+      "tipo": "vf",
+      "enunciado": "Python obliga a cerrar cada instrucción con un punto y coma.",
+      "correcta": false
+    },
+    {
+      "id": "final-18",
+      "leccionId": "compilador-interprete",
+      "tipo": "vf",
+      "enunciado": "Un intérprete traduce todo el programa de golpe antes de ejecutar la primera línea.",
+      "correcta": false
+    },
+    {
+      "id": "final-19",
+      "leccionId": "programas-py",
+      "tipo": "vf",
+      "enunciado": "En IDLE, un programa guardado se ejecuta pulsando F1.",
+      "correcta": false
+    },
+    {
+      "id": "final-20",
+      "leccionId": "que-es-una-variable",
+      "tipo": "vf",
+      "enunciado": "Python distingue mayúsculas y minúsculas: total y Total son variables distintas.",
+      "correcta": true
+    },
+    {
+      "id": "final-21",
+      "leccionId": "que-es-una-variable",
+      "tipo": "vf",
+      "enunciado": "Un nombre de variable puede empezar por un número, como 1nota.",
+      "correcta": false
+    },
+    {
+      "id": "final-22",
+      "leccionId": "ejecucion-paso-a-paso",
+      "tipo": "vf",
+      "enunciado": "Python ejecuta primero la última línea del programa y va subiendo hacia la primera.",
+      "correcta": false
+    },
+    {
+      "id": "final-23",
+      "leccionId": "ejecucion-paso-a-paso",
+      "tipo": "vf",
+      "enunciado": "Si total vale 8, print(\"total\") muestra 8.",
+      "correcta": false
+    },
+    {
+      "id": "final-24",
+      "leccionId": "programa-suma",
+      "tipo": "vf",
+      "enunciado": "Para mostrar el valor de una variable con print, su nombre se escribe sin comillas.",
+      "correcta": true
+    },
+    {
+      "id": "final-25",
+      "leccionId": "anadir-texto",
+      "tipo": "vf",
+      "enunciado": "Si texto = \"Buenos\" y después texto = \"días\", texto pasa a valer \"días\".",
+      "correcta": true
+    },
+    {
+      "id": "final-26",
+      "leccionId": "concatenar",
+      "tipo": "vf",
+      "enunciado": "\"Edad: \" + 30 da un error, porque no se puede sumar un texto y un número.",
+      "correcta": true
+    },
+    {
+      "id": "final-27",
+      "leccionId": "buscar-en-cadenas",
+      "tipo": "vf",
+      "enunciado": "En la cadena \"Casa\", la letra C está en la posición 0.",
+      "correcta": true
+    },
+    {
+      "id": "final-28",
+      "leccionId": "extraer-de-cadenas",
+      "tipo": "vf",
+      "enunciado": "\"Python\"[2:4] devuelve \"tho\".",
+      "correcta": false
+    },
+    {
+      "id": "final-29",
+      "leccionId": "comparar-cadenas",
+      "tipo": "vf",
+      "enunciado": "\"Hola\" == \"Hola \" (con un espacio al final) da True.",
+      "correcta": false
+    },
+    {
+      "id": "final-30",
+      "leccionId": "palabras-reservadas",
+      "tipo": "vf",
+      "enunciado": "else se puede usar como nombre de una variable.",
+      "correcta": false
+    },
+    {
+      "id": "final-31",
+      "leccionId": "palabras-reservadas",
+      "tipo": "vf",
+      "enunciado": "None es una palabra reservada de Python.",
+      "correcta": true
+    },
+    {
+      "id": "final-32",
+      "leccionId": "suma-resta-multiplicacion",
+      "tipo": "vf",
+      "enunciado": "En Python, el signo para multiplicar es el asterisco *.",
+      "correcta": true
+    },
+    {
+      "id": "final-33",
+      "leccionId": "potencia-division",
+      "tipo": "vf",
+      "enunciado": "6 / 3 da 2.0, con decimales.",
+      "correcta": true
+    },
+    {
+      "id": "final-34",
+      "leccionId": "potencia-division",
+      "tipo": "vf",
+      "enunciado": "3 ** 2 da 6.",
+      "correcta": false
+    },
+    {
+      "id": "final-35",
+      "leccionId": "modulo-division-entera",
+      "tipo": "vf",
+      "enunciado": "9 // 2 da 4.5.",
+      "correcta": false
+    },
+    {
+      "id": "final-36",
+      "leccionId": "comentarios",
+      "tipo": "vf",
+      "enunciado": "Python ignora los comentarios al ejecutar el programa.",
+      "correcta": true
+    },
+    {
+      "id": "final-37",
+      "leccionId": "tipos-de-datos",
+      "tipo": "vf",
+      "enunciado": "type(42) indica que 42 es de tipo float.",
+      "correcta": false
+    },
+    {
+      "id": "final-38",
+      "leccionId": "decimales-complejos",
+      "tipo": "vf",
+      "enunciado": "7.25 es de tipo int.",
+      "correcta": false
+    },
+    {
+      "id": "final-39",
+      "leccionId": "decimales-complejos",
+      "tipo": "vf",
+      "enunciado": "En Python, la parte imaginaria de un número complejo se escribe con la letra i.",
+      "correcta": false
+    },
+    {
+      "id": "final-40",
+      "leccionId": "textos-booleanos",
+      "tipo": "vf",
+      "enunciado": "False es un valor de tipo bool.",
+      "correcta": true
+    },
+    {
+      "id": "final-41",
+      "leccionId": "textos-booleanos",
+      "tipo": "vf",
+      "enunciado": "\"42\", entre comillas, es de tipo str.",
+      "correcta": true
+    },
+    {
+      "id": "final-42",
+      "leccionId": "pedir-datos",
+      "tipo": "vf",
+      "enunciado": "input() devuelve un número si el usuario escribe cifras.",
+      "correcta": false
+    },
+    {
+      "id": "final-43",
+      "leccionId": "convertir-datos",
+      "tipo": "vf",
+      "enunciado": "int(\"hola\") da un error.",
+      "correcta": true
+    },
+    {
+      "id": "final-44",
+      "leccionId": "programa-saludo-suma",
+      "tipo": "vf",
+      "enunciado": "Si a = input() y b = input(), y el usuario escribe 2 y 3, a + b da \"23\".",
+      "correcta": true
+    },
+    {
+      "id": "final-45",
+      "leccionId": "programa-saludo-suma",
+      "tipo": "vf",
+      "enunciado": "Si nombre guarda un texto, \"Adiós \" + nombre funciona sin convertir nada.",
+      "correcta": true
+    },
+    {
+      "id": "final-46",
+      "leccionId": "que-es-un-if",
+      "tipo": "vf",
+      "enunciado": "Dentro de un if se pueden escribir varias líneas seguidas, con la misma sangría, y todas dependen de él.",
+      "correcta": true
+    },
+    {
+      "id": "final-47",
+      "leccionId": "como-se-ejecuta-un-if",
+      "tipo": "vf",
+      "enunciado": "Si la condición de un if es falsa, el programa sigue con lo que hay después del if.",
+      "correcta": true
+    },
+    {
+      "id": "final-48",
+      "leccionId": "como-se-ejecuta-un-if",
+      "tipo": "vf",
+      "enunciado": "Con x = 4, if x == 5: print(\"Cinco\") muestra Cinco.",
+      "correcta": false
+    },
+    {
+      "id": "final-49",
+      "leccionId": "ejercicio-promedio",
+      "tipo": "vf",
+      "enunciado": "Si para aprobar hace falta una media de 6 o más, una media de 5.9 aprueba.",
+      "correcta": false
+    },
+    {
+      "id": "final-50",
+      "leccionId": "ejercicio-promedio",
+      "tipo": "vf",
+      "enunciado": "Una instrucción escrita después del if, sin sangría, se ejecuta tanto si la condición se cumple como si no.",
+      "correcta": true
+    },
+    {
+      "id": "final-51",
+      "leccionId": "promedio-pedir-notas",
+      "tipo": "vf",
+      "enunciado": "Para calcular una media con notas pedidas con input(), hay que convertirlas antes con int() o float().",
+      "correcta": true
+    },
+    {
+      "id": "final-52",
+      "leccionId": "promedio-condicion",
+      "tipo": "vf",
+      "enunciado": "En (6 + 7 + 8) / 3, primero se divide 8 entre 3 y después se suma.",
+      "correcta": false
+    },
+    {
+      "id": "final-53",
+      "leccionId": "promedio-sin-decimales",
+      "tipo": "vf",
+      "enunciado": "int(7.9) da 7.",
+      "correcta": true
+    },
+    {
+      "id": "final-54",
+      "leccionId": "que-es-if-else",
+      "tipo": "vf",
+      "enunciado": "else necesita su propia condición, igual que if.",
+      "correcta": false
+    },
+    {
+      "id": "final-55",
+      "leccionId": "que-es-if-else",
+      "tipo": "vf",
+      "enunciado": "else va con la misma sangría que su if.",
+      "correcta": true
+    },
+    {
+      "id": "final-56",
+      "leccionId": "como-se-ejecuta-if-else",
+      "tipo": "vf",
+      "enunciado": "En un if-else se ejecuta siempre uno de los dos bloques, y solo uno.",
+      "correcta": true
+    },
+    {
+      "id": "final-57",
+      "leccionId": "como-se-ejecuta-if-else",
+      "tipo": "vf",
+      "enunciado": "Con x = 3, un if x == 5 que muestra \"Cinco\" y un else que muestra \"Otro\" no muestran nada.",
+      "correcta": false
+    },
+    {
+      "id": "final-58",
+      "leccionId": "ejercicio-aprobado-suspenso",
+      "tipo": "vf",
+      "enunciado": "Con un if-else, un programa puede mostrar un mensaje si el alumno aprueba y otro distinto si suspende.",
+      "correcta": true
+    },
+    {
+      "id": "final-59",
+      "leccionId": "ejercicio-aprobado-suspenso",
+      "tipo": "vf",
+      "enunciado": "Con un if-else, el alumno puede ver a la vez el mensaje de aprobado y el de suspenso.",
+      "correcta": false
+    },
+    {
+      "id": "final-60",
+      "leccionId": "notas-con-decimales",
+      "tipo": "vf",
+      "enunciado": "Si el usuario escribe 6.5, float(input()) lo acepta.",
+      "correcta": true
+    },
+    {
+      "id": "final-61",
+      "leccionId": "aprobado-o-suspenso",
+      "tipo": "vf",
+      "enunciado": "Con la condición if nota >= 5:, una nota de 5 justo cumple la condición.",
+      "correcta": true
+    },
+    {
+      "id": "final-62",
+      "leccionId": "aprobado-o-suspenso",
+      "tipo": "vf",
+      "enunciado": "print('Dijo \"hola\"') muestra hola entre comillas dobles.",
+      "correcta": true
+    },
+    {
+      "id": "final-63",
+      "leccionId": "redondear-round",
+      "tipo": "vf",
+      "enunciado": "round(2.666, 2) da 2.66.",
+      "correcta": false
+    },
+    {
+      "id": "final-64",
+      "leccionId": "que-es-elif",
+      "tipo": "vf",
+      "enunciado": "Una cadena if-elif solo puede tener un elif.",
+      "correcta": false
+    },
+    {
+      "id": "final-65",
+      "leccionId": "como-se-ejecuta-elif",
+      "tipo": "vf",
+      "enunciado": "En una cadena if-elif, solo se ejecuta el bloque de la primera condición que se cumple.",
+      "correcta": true
+    },
+    {
+      "id": "final-66",
+      "leccionId": "como-se-ejecuta-elif",
+      "tipo": "vf",
+      "enunciado": "Con x = 2, un if para el 1, un elif para el 2 y un else, se ejecuta el else.",
+      "correcta": false
+    },
+    {
+      "id": "final-67",
+      "leccionId": "convertidor-numeros",
+      "tipo": "vf",
+      "enunciado": "Para comparar con números lo que escribe el usuario, primero hay que convertirlo con int() o float().",
+      "correcta": true
+    },
+    {
+      "id": "final-68",
+      "leccionId": "convertidor-numeros",
+      "tipo": "vf",
+      "enunciado": "Si una cadena if-elif tiene else, un valor que no coincide con ninguna condición lo recoge el else, sin dar error.",
+      "correcta": true
+    },
+    {
+      "id": "final-69",
+      "leccionId": "convertidor-solucion",
+      "tipo": "vf",
+      "enunciado": "Una instrucción escrita después de toda la cadena if-elif-else, sin sangría, se ejecuta sea cual sea el número.",
+      "correcta": true
+    },
+    {
+      "id": "final-70",
+      "leccionId": "que-es-anidada",
+      "tipo": "vf",
+      "enunciado": "Un if anidado solo se comprueba si el programa entra en el bloque del if que lo contiene.",
+      "correcta": true
+    },
+    {
+      "id": "final-71",
+      "leccionId": "que-es-anidada",
+      "tipo": "vf",
+      "enunciado": "Las condicionales anidadas permiten tomar una decisión dentro de otra.",
+      "correcta": true
+    },
+    {
+      "id": "final-72",
+      "leccionId": "menu-de-opciones",
+      "tipo": "vf",
+      "enunciado": "\\n dentro de un texto no tiene ningún efecto al mostrarlo con print.",
+      "correcta": false
+    },
+    {
+      "id": "final-73",
+      "leccionId": "numero-a-palabra",
+      "tipo": "vf",
+      "enunciado": "Las instrucciones de un if anidado llevan un nivel de sangría más que las de su if exterior.",
+      "correcta": true
+    },
+    {
+      "id": "final-74",
+      "leccionId": "numero-a-palabra",
+      "tipo": "vf",
+      "enunciado": "Un if anidado dentro de la opción 1 de un menú se comprueba también cuando el usuario elige la opción 2.",
+      "correcta": false
+    },
+    {
+      "id": "final-75",
+      "leccionId": "palabra-a-numero",
+      "tipo": "vf",
+      "enunciado": "Para comparar lo que escribe el usuario con el texto \"tres\" no hace falta int().",
+      "correcta": true
+    },
+    {
+      "id": "final-76",
+      "leccionId": "minusculas-lower",
+      "tipo": "vf",
+      "enunciado": "\"Python\".lower() devuelve \"PYTHON\".",
+      "correcta": false
+    },
+    {
+      "id": "final-77",
+      "leccionId": "operadores-relacionales",
+      "tipo": "vf",
+      "enunciado": "4 == 4.0 da True.",
+      "correcta": true
+    },
+    {
+      "id": "final-78",
+      "leccionId": "operadores-relacionales",
+      "tipo": "vf",
+      "enunciado": "7 >= 8 da True.",
+      "correcta": false
+    },
+    {
+      "id": "final-79",
+      "leccionId": "pedir-numeros-comparar",
+      "tipo": "vf",
+      "enunciado": "print(\"Total:\", 12) muestra el texto y el número sin usar str().",
+      "correcta": true
+    },
+    {
+      "id": "final-80",
+      "leccionId": "seis-if",
+      "tipo": "vf",
+      "enunciado": "Con varios if seguidos, sin elif, solo puede mostrarse un mensaje.",
+      "correcta": false
+    },
+    {
+      "id": "final-81",
+      "leccionId": "operador-and",
+      "tipo": "vf",
+      "enunciado": "True and True da True.",
+      "correcta": true
+    },
+    {
+      "id": "final-82",
+      "leccionId": "operador-and",
+      "tipo": "vf",
+      "enunciado": "Con a = 3 y b = 8, a == 3 and b < 5 da True.",
+      "correcta": false
+    },
+    {
+      "id": "final-83",
+      "leccionId": "operadores-or-not",
+      "tipo": "vf",
+      "enunciado": "False or False da True.",
+      "correcta": false
+    },
+    {
+      "id": "final-84",
+      "leccionId": "operadores-or-not",
+      "tipo": "vf",
+      "enunciado": "not 2 > 7 da True.",
+      "correcta": true
+    },
+    {
+      "id": "final-85",
+      "leccionId": "practica-and",
+      "tipo": "vf",
+      "enunciado": "Con la condición num > 2 and num < 5, el 4 cumple la condición.",
+      "correcta": true
+    },
+    {
+      "id": "final-86",
+      "leccionId": "practica-or",
+      "tipo": "vf",
+      "enunciado": "Para comprobar si palabra es \"sí\" o \"yes\" se escribe palabra == \"sí\" or palabra == \"yes\".",
+      "correcta": true
+    },
+    {
+      "id": "final-87",
+      "leccionId": "practica-not",
+      "tipo": "vf",
+      "enunciado": "if not num == 5: se cumple cuando num vale 5.",
+      "correcta": false
+    }
+  ]
+}

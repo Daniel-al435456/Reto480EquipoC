@@ -1,9 +1,12 @@
+import { opcionTestFinal } from '../api/certificado.js';
+import { usaBackend } from '../api/cliente.js';
 import { leccionesPendientes } from '../api/planificador.js';
 import { Boton } from '../componentes/Boton.jsx';
 import { IconoCheck, IconoMeta, IconoReproducir, IconoSaltar } from '../componentes/Iconos.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { useEstado } from '../hooks/useEstado.jsx';
 import { useCurso } from '../hooks/useCurso.js';
+import { useTestFinalAprobado } from '../hooks/useTestFinalAprobado.js';
 import estilos from './Progreso.module.css';
 
 const ESTADOS = {
@@ -41,6 +44,9 @@ function caminoZigzag(etapas) {
 export function Progreso({ navegar }) {
   const { estado } = useEstado();
   const curso = useCurso(estado.cursoId);
+  const todasSuperadas =
+    Boolean(curso && estado.testHecho) && leccionesPendientes(curso, estado.dominio, estado.completadas).length === 0;
+  const aprobado = useTestFinalAprobado(estado.cursoId, todasSuperadas && usaBackend);
 
   if (!curso || !estado.testHecho) {
     return (
@@ -55,6 +61,7 @@ export function Progreso({ navegar }) {
 
   const pendientes = leccionesPendientes(curso, estado.dominio, estado.completadas);
   const siguiente = pendientes[0];
+  const certificado = opcionTestFinal(pendientes.length, usaBackend, aprobado);
   const hechas = curso.lecciones.length - pendientes.length;
   const respuestas = estado.eventos.filter((e) => e.tipo === 'actividad_respondida');
   const aciertos = respuestas.filter((e) => e.correcta).length;
@@ -72,7 +79,9 @@ export function Progreso({ navegar }) {
       id: 'meta',
       titulo: 'Meta',
       clave: 'meta',
-      texto: pendientes.length === 0 ? '¡Curso completado!' : 'Curso completado',
+      // El curso se completa al aprobar el test final (H11), no al superar la última lección.
+      texto:
+        pendientes.length > 0 ? 'Test final' : aprobado ? '¡Curso completado!' : '¡Lecciones superadas! Falta el test final',
     },
   ];
 
@@ -81,10 +90,23 @@ export function Progreso({ navegar }) {
       antetitulo={curso.titulo}
       titulo="Tu recorrido"
       pie={
-        siguiente && (
+        siguiente ? (
           <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/hoy`)}>
             Continuar con {siguiente.titulo}
           </Boton>
+        ) : certificado === 'certificado' ? (
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/certificado`)}>
+            Ver mi certificado
+          </Boton>
+        ) : certificado === 'pedir' ? (
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${curso.id}/test-final`)}>
+            Test final y certificado
+          </Boton>
+        ) : (
+          <p>
+            El test final y el certificado necesitan conexión con la academia, y esta versión de la app funciona sin
+            ella.
+          </p>
         )
       }
     >

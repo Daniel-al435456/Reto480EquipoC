@@ -336,6 +336,10 @@ class Progreso(EsquemaApi):
     completadas: list[str] = Field(
         description="Lecciones completadas, en el orden en que lo fueron"
     )
+    test_final_aprobado: bool = Field(
+        default=False,
+        description="Si aprobó el test final (H11): el curso está completado y tiene certificado",
+    )
 
 
 class EntradaResultadoTest(EsquemaApi):
@@ -431,3 +435,53 @@ class EntradaEvento(EsquemaApi):
         ):
             raise ValueError("sesion_iniciada necesita el curso y los minutos de la sesión")
         return self
+
+
+class VerificacionCertificado(EsquemaApi):
+    """Lo que muestra la página pública de verificación de un certificado (H10).
+
+    Solo el nombre completo, el curso y las fechas: nunca el correo, la empresa ni la fecha de
+    nacimiento.
+    """
+
+    codigo: str
+    nombre_completo: str
+    curso_titulo: str
+    completado_en: datetime = Field(description="Cuándo completó el alumno el curso, en UTC")
+    emitido_en: datetime = Field(description="Fecha de emisión del certificado, en UTC")
+
+
+class Certificado(VerificacionCertificado):
+    """El certificado de un curso completado, para el alumno que lo ha obtenido."""
+
+    curso_id: str
+
+
+class PreguntaExamen(EsquemaApi):
+    """Una pregunta del test final (H11), sin la respuesta: la corrige el backend."""
+
+    id: str
+    tipo: Literal["test", "vf"]
+    enunciado: str
+    opciones: list[str] | None = Field(default=None, description="Solo en las de tipo test")
+
+
+class SalidaExamen(EsquemaApi):
+    intento_id: int
+    preguntas: list[PreguntaExamen]
+    aprobado_con: int = Field(description="Aciertos necesarios para aprobar")
+
+
+class EntradaRespuestasExamen(EsquemaApi):
+    respuestas: dict[Annotated[str, StringConstraints(max_length=64)], bool | int] = Field(
+        max_length=50,
+        description="Por pregunta: el índice de la opción (test) o true/false (vf)",
+    )
+
+
+class ResultadoExamen(EsquemaApi):
+    aciertos: int
+    total: int
+    aprobado: bool
+    aprobado_con: int
+    lecciones_a_repasar: list[str] = Field(description="Lecciones de las preguntas falladas")

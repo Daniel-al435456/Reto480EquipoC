@@ -15,6 +15,17 @@ const alumnoCompleto = {
   testHecho: true,
 };
 
+describe('verificación de certificados (H10)', () => {
+  it('cualquiera puede verificar un certificado, sin cuenta ni sesión', () => {
+    assert.equal(rutaPermitida({}, '/verificar'), true);
+    assert.equal(rutaPermitida({}, '/verificar/R480-7K3M-Q9XA-2BHD-W5TZ'), true);
+  });
+
+  it('con la sesión iniciada también se puede abrir', () => {
+    assert.equal(rutaPermitida(alumnoCompleto, '/verificar/R480-7K3M-Q9XA-2BHD-W5TZ'), true);
+  });
+});
+
 describe('destinoInicio', () => {
   it('sin cuenta o sin sesión lleva a la bienvenida', () => {
     assert.equal(destinoInicio({}), '/bienvenida');

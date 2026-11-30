@@ -26,3 +26,7 @@ services:
       # Clave de Groq de quien despliega. Sin ella, la IA usa sus respuestas de respaldo (docs/ia.md).
       - key: GROQ_API_KEY
         sync: false
+      # Clave con la que se firman los certificados (H10). Render genera una aleatoria. No se cambia:
+      # con otra clave, los certificados ya emitidos dejan de verificarse.
+      - key: CERTIFICADOS_CLAVE
+        generateValue: true

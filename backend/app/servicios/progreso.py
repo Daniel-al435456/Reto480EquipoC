@@ -118,13 +118,35 @@ def _progreso(bd: Conexion, alumno_id: int, curso_id: str) -> Progreso:
     lecciones = bd.execute(_DOMINIO, parametros).fetchall()
     hecho = bd.execute(_TEST_HECHO, parametros).fetchone()
     completadas = bd.execute(_COMPLETADAS, parametros).fetchall()
+    aprobado = bd.execute(
+        "SELECT completado_en IS NOT NULL AS aprobado FROM matriculas "
+        "WHERE alumno_id = %(alumno)s AND curso_id = %(curso)s",
+        parametros,
+    ).fetchone()
     return Progreso(
         curso_id=curso_id,
         test_hecho=bool(hecho and hecho["hecho"]),
         dominio_test={fila["id"]: True for fila in lecciones if fila["segun_test"]},
         dominio={fila["id"]: True for fila in lecciones if fila["ahora"]},
         completadas=[fila["leccion_id"] for fila in completadas],
+        test_final_aprobado=bool(aprobado and aprobado["aprobado"]),
     )
+
+
+def curso_completado(bd: Conexion, alumno_id: int, curso_id: str) -> bool:
+    """Si el alumno tiene superadas todas las lecciones del curso, y el curso tiene alguna.
+
+    Una lección está superada si la domina o la ha completado en una sesión: la misma regla que
+    `leccionesPendientes` del frontend. Con todas superadas se ofrece el test final (H11), y el
+    curso queda completado al aprobarlo (servicios/examen.py).
+    """
+    estado = _progreso(bd, alumno_id, curso_id)
+    lecciones = bd.execute(
+        "SELECT le.id FROM lecciones le JOIN videos v ON v.id = le.video_id WHERE v.curso_id = %s",
+        (curso_id,),
+    ).fetchall()
+    superadas = set(estado.dominio) | set(estado.completadas)
+    return bool(lecciones) and all(fila["id"] in superadas for fila in lecciones)
 
 
 def obtener_progreso(alumno_id: int) -> Progreso:

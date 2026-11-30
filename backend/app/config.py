@@ -2,8 +2,8 @@
 
 AGENTS.md prohíbe los secretos en el repositorio: aquí no se escribe ningún valor,
 solo los nombres de las variables. Los nombres en inglés del entorno
-(`DATABASE_URL`, `GROQ_API_KEY`) son la convención del ecosistema; los atributos
-internos van en español, como el resto del proyecto.
+(`DATABASE_URL`, `GROQ_API_KEY`, `CERTIFICADOS_CLAVE`) son la convención del ecosistema;
+los atributos internos van en español, como el resto del proyecto.
 """
 
 from __future__ import annotations
@@ -58,6 +58,11 @@ class Configuracion(BaseSettings):
     modelo_mentor: str = Field(
         default="openai/gpt-oss-120b",
         validation_alias=AliasChoices("MODELO_MENTOR", "modelo_mentor"),
+    )
+    # Clave con la que el backend firma los certificados (H10). Sin ella no se emiten ni verifican.
+    clave_certificados: str = Field(
+        default="",
+        validation_alias=AliasChoices("CERTIFICADOS_CLAVE", "clave_certificados"),
     )
     url_frontend: str = Field(
         default="http://localhost:5173",

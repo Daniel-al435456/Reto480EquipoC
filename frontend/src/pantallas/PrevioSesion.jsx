@@ -1,6 +1,6 @@
 import { nombreCorto } from '../api/cuenta.js';
 import { useMemo, useState } from 'react';
-import { planificarSesion } from '../api/cliente.js';
+import { planificarSesion, usaBackend } from '../api/cliente.js';
 import { sesionAMedias } from '../api/planificador.js';
 import { AvisoSesionAMedias } from '../componentes/AvisoSesionAMedias.jsx';
 import { Boton } from '../componentes/Boton.jsx';
@@ -8,6 +8,7 @@ import { IconoAudio, IconoSinAudio } from '../componentes/Iconos.jsx';
 import { Pantalla } from '../componentes/Pantalla.jsx';
 import { useEstado } from '../hooks/useEstado.jsx';
 import { useCurso } from '../hooks/useCurso.js';
+import { useTestFinalAprobado } from '../hooks/useTestFinalAprobado.js';
 import comun from './comun.module.css';
 import estilos from './PrevioSesion.module.css';
 
@@ -38,6 +39,7 @@ export function PrevioSesion({ cursoId, navegar }) {
     () => (curso ? planificarSesion(curso, { minutos, audio }, estado.dominio, estado.completadas) : null),
     [curso, minutos, audio, estado.dominio, estado.completadas],
   );
+  const aprobado = useTestFinalAprobado(cursoId, Boolean(plan && plan.pasos.length === 0) && usaBackend);
 
   if (!curso || !plan) return null;
   const tituloLeccion = (id) => curso.lecciones.find((l) => l.id === id)?.titulo;
@@ -58,10 +60,22 @@ export function PrevioSesion({ cursoId, navegar }) {
 
   if (plan.pasos.length === 0) {
     return (
-      <Pantalla antetitulo={curso.titulo} titulo="¡Curso completado!">
+      <Pantalla antetitulo={curso.titulo} titulo={aprobado ? '¡Curso completado!' : '¡Lecciones superadas!'}>
         {avisoAMedias}
         <p className={comun.correcto}>Has terminado todas las lecciones de este curso.</p>
-        <Boton anchoCompleto onClick={() => navegar('/progreso')}>
+        {aprobado ? (
+          <Boton anchoCompleto onClick={() => navegar(`/curso/${cursoId}/certificado`)}>
+            Ver mi certificado
+          </Boton>
+        ) : usaBackend && (
+          <>
+            <p>Aprueba el test final para completar el curso y conseguir tu certificado.</p>
+            <Boton anchoCompleto onClick={() => navegar(`/curso/${cursoId}/test-final`)}>
+              Test final y certificado
+            </Boton>
+          </>
+        )}
+        <Boton anchoCompleto variante={usaBackend ? 'secundario' : 'primario'} onClick={() => navegar('/progreso')}>
           Ver mi progreso
         </Boton>
         <Boton anchoCompleto variante="secundario" onClick={() => navegar('/cursos')}>

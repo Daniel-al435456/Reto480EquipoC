@@ -203,6 +203,7 @@ def test_sin_matricula_no_hay_curso_actual(cliente_bd: TestClient) -> None:
         "dominioTest": {},
         "dominio": {},
         "completadas": [],
+        "testFinalAprobado": False,
     }
 
 

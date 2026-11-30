@@ -7,7 +7,7 @@ import { coincide } from './rutas.js';
  */
 
 /** Pantallas accesibles sin sesión iniciada. */
-export const PUBLICAS = ['/bienvenida', '/registro', '/entrar', '/legal/:pagina'];
+export const PUBLICAS = ['/bienvenida', '/registro', '/entrar', '/legal/:pagina', '/verificar', '/verificar/:codigo'];
 /** Pasos del alta, accesibles con sesión antes de completarla. Después, el alias se cambia desde el perfil. */
 export const ALTA = ['/edad', '/consentimiento', '/alias', '/preferencias'];
 /** Con la sesión iniciada no tiene sentido volver a la bienvenida, al registro ni al inicio de sesión. */

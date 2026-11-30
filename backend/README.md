@@ -45,6 +45,10 @@ camelCase, como los usa el frontend (`leccionId`, `esMenor`). Detalle y pruebas 
 | `PUT /api/sesiones/{id}/lecciones/{leccion_id}` | Marca una lección de la sesión como completada | |
 | `PATCH /api/sesiones/{id}` | Termina la sesión: `completada` o `abandonada` | |
 | `POST /api/eventos` | Guarda un evento de aprendizaje | Solo los tipos de la lista, sin texto libre |
+| `POST /api/cursos/{curso_id}/examen` | Empieza un intento del test final (H11): 20 preguntas al azar, sin las respuestas | 409 `lecciones_pendientes` si falta alguna lección por superar; 409 `examen_ya_aprobado`; 503 `examen_no_disponible` si no se ha cargado su test final (`cargar_examen.sh`) |
+| `POST /api/examenes/{id}/respuestas` | Corrige el intento una sola vez: aciertos, si aprueba (50 %) y lecciones a repasar | Al aprobar, el curso queda completado. 404 si el intento no es del alumno; 409 `intento_ya_respondido` |
+| `POST /api/cursos/{curso_id}/certificado` | Emite el certificado del curso completado (H10): 201, o 200 con el mismo si ya existía | 409 `examen_no_aprobado` sin el test final aprobado; 503 sin `CERTIFICADOS_CLAVE` |
+| `GET /api/certificados/{codigo}` | Verifica un certificado. Pública, sin sesión | Solo nombre completo, curso, fecha de finalización y fecha de emisión. 404 si no existe; 409 `certificado_no_valido` si la firma no coincide |
 
 ### Cuenta y sesión
 
@@ -119,6 +123,10 @@ la contraseña):
   (o en las variables de Render). Al arrancar, la terminal dice si hay IA o no. Los modelos se
   pueden cambiar con `MODELO_DIAGNOSTICO`, `MODELO_MENTOR` y `MODELO_CORRECCION`. Cómo funciona todo, en
   [docs/ia.md](../docs/ia.md).
+- La clave `CERTIFICADOS_CLAVE` firma los certificados (H10); sin ella no se emiten ni se verifican.
+  Cualquier texto largo y aleatorio sirve, por ejemplo el que da
+  `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. No se cambia una vez en uso: con
+  otra clave, los certificados ya emitidos dejan de verificarse.
 
 ## Puesta en marcha del servidor
 
@@ -175,6 +183,7 @@ sudo -u postgres createuser --superuser $USER    # tu usuario de PostgreSQL
 createdb reto480                                 # base de datos de trabajo
 ./migraciones/aplicar.sh                         # crea las tablas
 ./migraciones/cargar_curso.sh                    # carga el curso de ejemplo
+./migraciones/cargar_examen.sh                   # carga su test final (H11), después del curso
 ```
 
 La conexión usa las variables de entorno estándar de PostgreSQL (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`). Sin ellas, se conecta a la base de datos local `reto480` con tu usuario. Las credenciales nunca se escriben en el repositorio.
@@ -185,9 +194,12 @@ La conexión usa las variables de entorno estándar de PostgreSQL (`PGHOST`, `PG
 |---|---|
 | Aplicar las migraciones pendientes | `./migraciones/aplicar.sh [base_de_datos]` |
 | Cargar o actualizar el curso de ejemplo | `./migraciones/cargar_curso.sh [base_de_datos] [fichero_json]` |
+| Cargar o actualizar el test final, después del curso | `./migraciones/cargar_examen.sh [base_de_datos] [fichero_json ...]` |
 | Probar el esquema y la carga en bases de datos temporales | `./migraciones/probar.sh` |
 
 `aplicar.sh` anota cada migración en la tabla `migraciones_aplicadas`, así que puede ejecutarse varias veces: solo aplica las nuevas. Cada migración se aplica entera o no se aplica.
+
+`cargar_examen.sh` lleva a `preguntas_examen` el banco del test final de `app/datos/examenes/<curso>.json` (H11, issue #78): versiones reformuladas de las preguntas del curso, que solo lee el backend para que sus respuestas nunca lleguen al alumno. Se ejecuta después de `cargar_curso.sh`, porque cada pregunta es de una lección del curso; comprueba antes el fichero entero y, como el curso, se puede repetir sin duplicar nada.
 
 `cargar_curso.sh` lleva a las tablas el curso de `app/datos/cursos-ejemplo.json` (issue #15). Se vuelve a ejecutar cada vez que cambia el curso: actualiza lo que ha cambiado, borra lo que ya no está en el fichero y no duplica nada. Tampoco borra los datos de los alumnos (cuentas, matrículas, dominios, sesiones, eventos, mensajes con el mentor y derivaciones). Todo va en una transacción: si algo falla, la base de datos se queda como estaba. Antes de cargar nada, `validar_curso.sql` comprueba el fichero entero (issue #50) y, si no cumple las reglas, lista todos los fallos con el identificador afectado. Cómo pasa cada campo del JSON a su tabla está explicado al principio de `cargar_curso.sql`; lo más importante:
 

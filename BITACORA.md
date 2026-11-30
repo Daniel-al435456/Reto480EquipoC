@@ -6,6 +6,36 @@ Registro de las sesiones de trabajo del Equipo C: actividades, coordinación, re
 
 ---
 
+## Trabajo entre sesiones · Domingo 29/11/2026
+
+**Participan:** Jeremy, Andrea
+
+### Actividades
+
+| Nombre | Actividad |
+|---|---|
+| Jeremy | Retoques del frontend tras revisar la app en tamaño de móvil: aviso de sesión a medias con la opción de continuarla, y empezar otra la cierra como abandonada; el mentor vuelve a la pantalla desde la que se abrió; el alta permite volver desde la fecha de nacimiento sin perder los datos; una cuenta nueva en el mismo móvil empieza de cero; y en las actividades de una sesión el mentor se ofrece después de comprobar la respuesta. Fusionada en [#72](https://github.com/Daniel-al435456/Reto480EquipoC/pull/72). |
+| Andrea | Publicación de la app en Supabase, Render y Netlify desde una copia del repositorio, siguiendo `docs/despliegue.md`: migraciones aplicadas en Supabase y recorrido completo en la app publicada (alta, test con diagnóstico, sesión con vídeo, corrección con IA, mentor y derivaciones guardadas sin el texto de la consulta), y actualización con los retoques de #72. Relacionada con [#19](https://github.com/Daniel-al435456/Reto480EquipoC/issues/19). |
+| Andrea | Enlace a la app publicada en el README, con un apartado sobre cómo instalarla en el móvil, el arranque lento del backend, el límite diario de la IA y el aviso de usar solo datos de prueba. Fusionada en [#75](https://github.com/Daniel-al435456/Reto480EquipoC/pull/75). |
+
+### Problemas y soluciones
+
+| Problema | Solución |
+|---|---|
+| Si el alumno salía de una sesión por la barra de navegación, la sesión quedaba abierta sin aviso y la siguiente que empezaba la abandonaba sin que lo supiera. | La app avisa de la sesión a medias en Hoy y en la ficha de la lección, con la opción de continuarla; empezar otra cierra la anterior como abandonada de forma explícita. |
+| Sin backend, una cuenta nueva creada en un móvil con otra ya terminada heredaba su fecha de nacimiento, el consentimiento, el alias, el progreso y la conversación con el mentor. | Una cuenta nueva empieza de cero y la app avisa de que se borrarán los datos de la anterior. |
+| Con el mentor disponible durante una actividad, el alumno podía pedirle la solución antes de responder. | En las actividades no se muestra el botón del mentor; el enlace «¿Dudas? Pregunta al mentor» aparece después de comprobar la respuesta. El criterio de H9 en la SPEC sigue sin recoger esta excepción. |
+| En el plan gratuito, Netlify añade a los proyectos públicos nuevos una insignia en la esquina inferior derecha que tapa parte del menú en el móvil, y solo se puede desactivar pagando. | La ocultamos en el dispositivo de la demo; el resto de visitantes la sigue viendo. |
+
+### Herramientas de IA utilizadas
+
+| Herramienta | Modelo | Uso |
+|---|---|---|
+| Claude (claude.ai) | Claude Opus 5.5 | Andrea: publicación y prueba de la app, enlace en el README y redacción de esta entrada |
+| Claude | Claude Opus 5.5 | Jeremy: retoques del frontend |
+
+---
+
 ## Trabajo entre sesiones · Sábado 28/11/2026
 
 **Participan:** Jeremy, Andrea

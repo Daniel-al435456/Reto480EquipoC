@@ -7,7 +7,7 @@
 
 -- Ejecuta una sentencia que debe fallar con un código de error concreto de PostgreSQL:
 -- 23502 = falta un valor obligatorio, 23503 = clave foránea, 23505 = valor repetido, 23514 = CHECK,
--- 23001 = borrado impedido por ON DELETE RESTRICT, P0001 = error lanzado por un trigger.
+-- P0001 = error lanzado por un trigger.
 CREATE FUNCTION pg_temp.debe_fallar(sentencia text, codigo text, descripcion text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -265,8 +265,15 @@ SELECT pg_temp.debe_fallar($$UPDATE certificados SET nombre_completo = 'Otra per
   'un certificado no se puede modificar');
 SELECT pg_temp.debe_fallar($$UPDATE certificados SET creado_en = now()$$, 'P0001',
   'la fecha de un certificado no se puede cambiar');
-SELECT pg_temp.debe_fallar($$DELETE FROM cursos WHERE id = 'python-desde-cero'$$, '23001',
-  'un curso con certificados emitidos no se puede borrar');
+-- ON DELETE RESTRICT da 23503 hasta PostgreSQL 17 (GitHub Actions usa el 16) y 23001 desde el 18:
+-- vale cualquiera de los dos, lo que importa es que el borrado se rechace.
+DO $$
+BEGIN
+  DELETE FROM cursos WHERE id = 'python-desde-cero';
+  RAISE EXCEPTION 'FALLO un curso con certificados emitidos no se puede borrar: la base de datos lo aceptó';
+EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
+  RAISE NOTICE 'ok   un curso con certificados emitidos no se puede borrar';
+END $$;
 SELECT pg_temp.comprobar(
   (SELECT array_agg(column_name::text ORDER BY column_name) FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'certificados')

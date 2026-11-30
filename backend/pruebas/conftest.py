@@ -119,3 +119,53 @@ def cliente(request: pytest.FixtureRequest) -> Iterator[TestClient]:
 
     with TestClient(crear_app()) as cliente_local:
         yield cliente_local
+
+
+@pytest.fixture
+def examen_de_prueba(con_base_de_datos: str) -> Iterator[list[dict[str, object]]]:
+    """Banco de 45 preguntas del test final (H11) sobre las lecciones del curso de ejemplo.
+
+    Son más de 40 para que dos intentos seguidos puedan no compartir ninguna. Las pruebas
+    no dependen de las preguntas reales (que no se cargan en la base de datos de las
+    pruebas): se guardan estas en preguntas_examen y se borran al terminar.
+    Las pares son de tipo test (la correcta es la opción 1) y las impares, de verdadero o falso.
+    """
+    from app.persistencia import conexion
+
+    with conexion() as bd:
+        filas = bd.execute(
+            "SELECT le.id FROM lecciones le JOIN videos v ON v.id = le.video_id "
+            "WHERE v.curso_id = 'python-desde-cero' ORDER BY v.orden, le.inicio_s"
+        ).fetchall()
+        lecciones = [fila["id"] for fila in filas]
+        preguntas: list[dict[str, object]] = []
+        for i in range(45):
+            vf = i % 2 == 1
+            pregunta: dict[str, object] = {
+                "id": f"prueba-{i}",
+                "leccionId": lecciones[i % len(lecciones)],
+                "tipo": "vf" if vf else "test",
+                "enunciado": f"Pregunta {i}",
+                "opciones": None if vf else ["a", "b", "c"],
+                "correcta": i % 3 == 0 if vf else 1,
+            }
+            preguntas.append(pregunta)
+            bd.execute(
+                "INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, "
+                "opciones, opcion_correcta, verdadera) "
+                "VALUES (%s, 'python-desde-cero', %s, %s, %s, %s, %s, %s)",
+                (
+                    pregunta["id"],
+                    pregunta["leccionId"],
+                    pregunta["tipo"],
+                    pregunta["enunciado"],
+                    pregunta["opciones"],
+                    None if vf else 1,
+                    pregunta["correcta"] if vf else None,
+                ),
+            )
+    try:
+        yield preguntas
+    finally:
+        with conexion() as bd:
+            bd.execute("DELETE FROM preguntas_examen WHERE id LIKE 'prueba-%'")

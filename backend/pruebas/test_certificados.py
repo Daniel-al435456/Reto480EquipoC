@@ -1,7 +1,7 @@
 """Pruebas del certificado de curso completado (H10, issue #77).
 
-El backend emite el certificado si el alumno tiene superadas todas las lecciones del curso
-(completadas en una sesión o dominadas), y cualquiera puede verificarlo con su código. Debe
+El backend emite el certificado si el alumno ha aprobado el test final del curso (H11), y
+cualquiera puede verificarlo con su código. Debe
 ser original, único y no modificable.
 """
 
@@ -28,8 +28,12 @@ def _poner_clave(monkeypatch: pytest.MonkeyPatch, clave: str) -> None:
 
 
 @pytest.fixture
-def cliente_bd(con_base_de_datos: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """Cliente contra la base de datos temporal, con la clave de los certificados puesta."""
+def cliente_bd(
+    con_base_de_datos: str,
+    monkeypatch: pytest.MonkeyPatch,
+    examen_de_prueba: list[dict[str, Any]],
+) -> Iterator[TestClient]:
+    """Cliente contra la base de datos temporal, con la clave puesta y un test final de prueba."""
     _poner_clave(monkeypatch, "clave-de-pruebas")
     from app.main import crear_app
 
@@ -94,11 +98,31 @@ def _superar(cliente: TestClient, token: str, dominadas: list[str], completadas:
         assert cliente.put(ruta, headers=cabeceras).status_code in (200, 204)
 
 
+def _aprobar_examen(cliente: TestClient, token: str) -> None:
+    """Hace el test final (H11) acertándolo todo."""
+    from app.servicios import examen
+
+    with conexion() as bd:
+        correctas = {p["id"]: p["correcta"] for p in examen.banco(bd, CURSO)}
+    intento = cliente.post(f"/api/cursos/{CURSO}/examen", headers=_con(token))
+    assert intento.status_code == 201, intento.json()
+    datos = intento.json()
+    respuestas = {p["id"]: correctas[p["id"]] for p in datos["preguntas"]}
+    respuesta = cliente.post(
+        f"/api/examenes/{datos['intentoId']}/respuestas",
+        headers=_con(token),
+        json={"respuestas": respuestas},
+    )
+    assert respuesta.json()["aprobado"] is True, respuesta.json()
+
+
 def _curso_completado(cliente: TestClient, nombre: str = "Ana") -> str:
-    """Cuenta con el curso completado: la última lección en una sesión, el resto en el test."""
+    """Cuenta con el curso completado: la última lección en una sesión, el resto en el test
+    inicial, y el test final aprobado."""
     token = _alta(cliente, nombre)
     lecciones = _lecciones()
     _superar(cliente, token, lecciones[:-1], lecciones[-1:])
+    _aprobar_examen(cliente, token)
     return token
 
 
@@ -145,7 +169,7 @@ def test_sin_clave_no_se_emiten_ni_se_verifican_certificados(
 def test_sin_empezar_el_curso_no_hay_certificado(cliente_bd: TestClient) -> None:
     respuesta = _pedir(cliente_bd, _alta(cliente_bd))
     assert respuesta.status_code == 409
-    assert respuesta.json()["error"] == "curso_no_completado"
+    assert respuesta.json()["error"] == "examen_no_aprobado"
 
 
 def test_con_una_leccion_sin_superar_no_hay_certificado(cliente_bd: TestClient) -> None:
@@ -153,7 +177,7 @@ def test_con_una_leccion_sin_superar_no_hay_certificado(cliente_bd: TestClient) 
     _superar(cliente_bd, token, _lecciones()[:-1], [])
     respuesta = _pedir(cliente_bd, token)
     assert respuesta.status_code == 409
-    assert respuesta.json()["error"] == "curso_no_completado"
+    assert respuesta.json()["error"] == "examen_no_aprobado"
 
 
 def test_un_curso_que_no_existe_da_404(cliente_bd: TestClient) -> None:
@@ -162,7 +186,17 @@ def test_un_curso_que_no_existe_da_404(cliente_bd: TestClient) -> None:
     assert respuesta.json()["error"] == "curso_no_encontrado"
 
 
-def test_con_todas_las_lecciones_superadas_emite_el_certificado(cliente_bd: TestClient) -> None:
+def test_con_las_lecciones_superadas_pero_sin_el_test_final_no_hay_certificado(
+    cliente_bd: TestClient,
+) -> None:
+    token = _alta(cliente_bd)
+    _superar(cliente_bd, token, _lecciones(), [])
+    respuesta = _pedir(cliente_bd, token)
+    assert respuesta.status_code == 409
+    assert respuesta.json()["error"] == "examen_no_aprobado"
+
+
+def test_con_el_test_final_aprobado_emite_el_certificado(cliente_bd: TestClient) -> None:
     respuesta = _pedir(cliente_bd, _curso_completado(cliente_bd))
     assert respuesta.status_code == 201, respuesta.json()
     certificado = respuesta.json()
@@ -176,6 +210,7 @@ def test_con_todas_las_lecciones_superadas_emite_el_certificado(cliente_bd: Test
 def test_tambien_vale_con_todo_dominado_en_el_test(cliente_bd: TestClient) -> None:
     token = _alta(cliente_bd)
     _superar(cliente_bd, token, _lecciones(), [])
+    _aprobar_examen(cliente_bd, token)
     assert _pedir(cliente_bd, token).status_code == 201
 
 
@@ -207,6 +242,7 @@ def test_verificar_un_certificado_muestra_solo_nombre_curso_y_fecha(cliente_bd: 
         "nombreCompleto": "Ana López",
         "cursoTitulo": certificado["cursoTitulo"],
         "emitidoEn": certificado["emitidoEn"],
+        "completadoEn": certificado["completadoEn"],
     }
 
 
@@ -245,8 +281,8 @@ def test_un_certificado_creado_sin_la_clave_no_es_valido(cliente_bd: TestClient)
     with conexion() as bd:
         bd.execute(
             "INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, "
-            "curso_titulo, firma, creado_en) "
-            "SELECT 'R480-FA1S-0000-0000-0001', id, %s, 'Falsa López', 'Python', %s, now() "
+            "curso_titulo, firma, creado_en, completado_en) "
+            "SELECT 'R480-FA1S-0000-0000-0001', id, %s, 'Falsa López', 'Python', %s, now(), now() "
             "FROM identidades WHERE nombre = 'Falsa' LIMIT 1",
             (CURSO, "0" * 64),
         )
@@ -261,8 +297,8 @@ def test_un_certificado_alterado_tampoco_se_le_entrega_al_alumno(cliente_bd: Tes
     with conexion() as bd:
         bd.execute(
             "INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, "
-            "curso_titulo, firma, creado_en) "
-            "SELECT 'R480-FA1S-0000-0000-0002', id, %s, 'Movida López', 'Python', %s, now() "
+            "curso_titulo, firma, creado_en, completado_en) "
+            "SELECT 'R480-FA1S-0000-0000-0002', id, %s, 'Movida López', 'Python', %s, now(), now() "
             "FROM identidades WHERE nombre = 'Movida' LIMIT 1",
             (CURSO, "0" * 64),
         )
@@ -297,3 +333,54 @@ def test_eliminar_la_cuenta_invalida_sus_certificados(cliente_bd: TestClient) ->
     )
     assert respuesta.status_code == 204
     assert _verificar(cliente_bd, codigo).status_code == 404
+
+
+# --- Fechas: cuándo terminó el curso y cuándo se emitió ---------------------------------------
+
+
+def _matricula(token: str) -> dict[str, Any]:
+    with conexion() as bd:
+        fila = bd.execute(
+            "SELECT m.estado, m.completado_en FROM matriculas m "
+            "JOIN accesos a ON a.alumno_id = m.alumno_id "
+            "WHERE a.hash_token = encode(sha256(%s::bytea), 'hex') AND m.curso_id = %s",
+            (token, CURSO),
+        ).fetchone()
+    assert fila is not None
+    return dict(fila)
+
+
+def _poner_completado_en(token: str, fecha: str) -> None:
+    """Simula que el alumno terminó el curso hace tiempo."""
+    with conexion() as bd:
+        bd.execute(
+            "UPDATE matriculas m SET completado_en = %s FROM accesos a "
+            "WHERE a.alumno_id = m.alumno_id AND a.hash_token = encode(sha256(%s::bytea), 'hex') "
+            "AND m.curso_id = %s",
+            (fecha, token, CURSO),
+        )
+
+
+def test_el_certificado_lleva_la_fecha_en_que_termino_y_la_de_emision(
+    cliente_bd: TestClient,
+) -> None:
+    token = _curso_completado(cliente_bd)
+    _poner_completado_en(token, "2026-11-20T10:00:00+00:00")
+    certificado = _pedir(cliente_bd, token).json()
+    assert certificado["completadoEn"].startswith("2026-11-20T10:00:00")
+    assert certificado["emitidoEn"] > certificado["completadoEn"]
+    verificado = _verificar(cliente_bd, certificado["codigo"]).json()
+    assert verificado["completadoEn"] == certificado["completadoEn"]
+
+
+def test_repasar_una_leccion_despues_no_cambia_la_fecha_en_que_termino(
+    cliente_bd: TestClient,
+) -> None:
+    token = _curso_completado(cliente_bd)
+    _poner_completado_en(token, "2026-11-20T10:00:00+00:00")
+    primera = _lecciones()[0]
+    cabeceras = _con(token)
+    ruta = f"/api/cursos/{CURSO}/dominio/{primera}"
+    assert cliente_bd.put(ruta, headers=cabeceras, json={"estudiar": True}).status_code == 200
+    _superar(cliente_bd, token, _lecciones()[:-1], [primera])
+    assert _matricula(token)["completado_en"].isoformat().startswith("2026-11-20T")

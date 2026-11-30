@@ -2,8 +2,8 @@
 
 Cómo se garantiza que un certificado es original, único y no modificable (migración 005):
 
-- **Original:** solo se emite aquí, tras comprobar en la base de datos que el alumno tiene
-  superadas todas las lecciones del curso (`progreso.curso_completado`).
+- **Original:** solo se emite aquí, tras comprobar en la base de datos que el alumno ha aprobado
+  el test final del curso (H11), que es cuando queda completado (`matriculas.completado_en`).
 - **Único:** el código son 80 bits aleatorios (`secrets`) en base32 de Crockford, imposible de
   adivinar, y la tabla no admite dos iguales. Hay uno por alumno y curso: pedirlo otra vez
   devuelve el mismo.
@@ -28,14 +28,15 @@ from app.config import obtener_configuracion
 from app.errores import ErrorDeNegocio
 from app.esquemas import Certificado, VerificacionCertificado
 from app.persistencia import Conexion, conexion
-from app.servicios import progreso
 
 #: Base32 de Crockford: sin I, L, O ni U, para que no se confundan al escribir el código.
 ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 PREFIJO = "R480"
 FORMATO = re.compile(r"^R480(-[0-9A-HJKMNP-TV-Z]{4}){4}$")
 
-_COLUMNAS = "codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en"
+_COLUMNAS = (
+    "codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en"
+)
 
 #: Letras que se confunden al escribir el código a mano, como manda base32 de Crockford.
 _CONFUSIONES = str.maketrans("OIL", "011")
@@ -78,10 +79,19 @@ def _firmar(
     nombre: str,
     titulo: str,
     fecha: datetime,
+    completado: datetime,
 ) -> str:
     """Firma todo el certificado, también de quién es: una fila movida a otra identidad no vale."""
     contenido = json.dumps(
-        [codigo, identidad_id, curso_id, nombre, titulo, fecha.astimezone(UTC).isoformat()],
+        [
+            codigo,
+            identidad_id,
+            curso_id,
+            nombre,
+            titulo,
+            fecha.astimezone(UTC).isoformat(),
+            completado.astimezone(UTC).isoformat(),
+        ],
         ensure_ascii=False,
     )
     return hmac.new(clave, contenido.encode(), hashlib.sha256).hexdigest()
@@ -96,6 +106,7 @@ def _firma_correcta(clave: bytes, fila: dict[str, Any]) -> bool:
         fila["nombre_completo"],
         fila["curso_titulo"],
         fila["creado_en"],
+        fila["completado_en"],
     )
     return hmac.compare_digest(esperada, fila["firma"])
 
@@ -115,6 +126,7 @@ def _certificado(fila: dict[str, Any]) -> Certificado:
         nombre_completo=fila["nombre_completo"],
         curso_titulo=fila["curso_titulo"],
         emitido_en=fila["creado_en"].astimezone(UTC),
+        completado_en=fila["completado_en"].astimezone(UTC),
     )
 
 
@@ -128,7 +140,7 @@ def _existente(bd: Conexion, identidad_id: int, curso_id: str) -> dict[str, Any]
 def obtener_o_emitir(alumno_id: int, curso_id: str) -> tuple[Certificado, bool]:
     """El certificado del alumno en ese curso, emitiéndolo si hace falta.
 
-    Devuelve también si se acaba de emitir. Sin el curso completado, error 409.
+    Devuelve también si se acaba de emitir. Sin el test final aprobado, error 409.
     """
     clave = _clave()
     with conexion() as bd:
@@ -146,23 +158,33 @@ def obtener_o_emitir(alumno_id: int, curso_id: str) -> tuple[Certificado, bool]:
             if not _firma_correcta(clave, existente):
                 raise _no_valido()
             return _certificado(existente), False
-        if not progreso.curso_completado(bd, alumno_id, curso_id):
+        # El curso se completa al aprobar el test final (H11): esa es la fecha de finalización.
+        matricula = bd.execute(
+            "SELECT completado_en FROM matriculas WHERE alumno_id = %s AND curso_id = %s",
+            (alumno_id, curso_id),
+        ).fetchone()
+        completado = matricula["completado_en"] if matricula else None
+        if completado is None:
             raise ErrorDeNegocio(
-                "curso_no_completado",
-                "Termina todas las lecciones del curso para conseguir tu certificado.",
+                "examen_no_aprobado",
+                "Aprueba el test final del curso para conseguir tu certificado.",
                 409,
             )
 
         codigo = nuevo_codigo()
         nombre = f"{identidad['nombre']} {identidad['apellidos']}".strip()
         fecha = datetime.now(UTC).replace(microsecond=0)
-        firma = _firmar(clave, codigo, identidad["id"], curso_id, nombre, curso["titulo"], fecha)
+        completado = min(completado, fecha)
+        firma = _firmar(
+            clave, codigo, identidad["id"], curso_id, nombre, curso["titulo"], fecha, completado
+        )
         # Si llegan dos peticiones a la vez, la segunda no inserta y devuelve el de la primera.
         fila = bd.execute(
             "INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, "
-            "curso_titulo, firma, creado_en) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "curso_titulo, firma, creado_en, completado_en) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
             f"ON CONFLICT (identidad_id, curso_id) DO NOTHING RETURNING {_COLUMNAS}",
-            (codigo, identidad["id"], curso_id, nombre, curso["titulo"], firma, fecha),
+            (codigo, identidad["id"], curso_id, nombre, curso["titulo"], firma, fecha, completado),
         ).fetchone()
         if fila is None:
             fila = _existente(bd, identidad["id"], curso_id)

@@ -131,7 +131,8 @@ def curso_completado(bd: Conexion, alumno_id: int, curso_id: str) -> bool:
     """Si el alumno tiene superadas todas las lecciones del curso, y el curso tiene alguna.
 
     Una lección está superada si la domina o la ha completado en una sesión: la misma regla que
-    `leccionesPendientes` del frontend, que muestra «¡Curso completado!» en Progreso.
+    `leccionesPendientes` del frontend. Con todas superadas se ofrece el test final (H11), y el
+    curso queda completado al aprobarlo (servicios/examen.py).
     """
     estado = _progreso(bd, alumno_id, curso_id)
     lecciones = bd.execute(

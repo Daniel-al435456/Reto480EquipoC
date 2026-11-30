@@ -42,6 +42,7 @@ El orden importa: primero la base de datos, después el backend, que necesita su
    read -rs PGPASSWORD && export PGPASSWORD   # escribe la contraseña y pulsa Intro
    ./migraciones/aplicar.sh
    ./migraciones/cargar_curso.sh
+   ./migraciones/cargar_examen.sh   # el test final (H11), después del curso
    ```
 
    Tiene que terminar con "Aplicada: …" por cada migración y "Curso cargado en postgres". Cada vez que cambie el curso o haya una migración nueva, se repiten estos dos comandos.

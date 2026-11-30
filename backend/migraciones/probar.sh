@@ -3,6 +3,7 @@
 #   pruebas.sql:       reglas del esquema.
 #   pruebas_carga.sql: carga del curso de ejemplo con cargar_curso.sh (primera carga, repetida, con
 #                      cambios y con un fichero de más de 128 KB).
+#   Test final (issue #78): cargar_examen.sh carga el banco de app/datos/examenes/ y rechaza uno inválido.
 #   Ficheros inválidos (issue #50): cargar_curso.sh rechaza un curso que no cumple las reglas, dice qué
 #                      falla y no cambia la base de datos.
 # Uso: ./probar.sh   (no toca la base de datos de trabajo)
@@ -268,3 +269,36 @@ debe_rechazar "un fichero con dos fallos, y los dice los dos" \
   "jsonb_set(d #- '{cursos,0,lecciones,0,titulo}', '{cursos,0,videos,0,duracion}', '0')" \
   "Hay 2 errores" "vídeo $V0: «duracion»" "lección $L0: falta «titulo»"
 echo "Todas las pruebas de la validación del curso pasan."
+
+# Test final (H11, issue #78): cargar_examen.sh carga el banco entero, se puede repetir y rechaza
+# una pregunta de una lección que no es del curso, sin cambiar nada.
+EXAMEN="../app/datos/examenes/python-desde-cero.json"
+./cargar_curso.sh "$BD_CARGA" "$CURSO" > /dev/null
+./cargar_examen.sh "$BD_CARGA" "$EXAMEN" > /dev/null
+./cargar_examen.sh "$BD_CARGA" "$EXAMEN" > /dev/null
+contar() { psql -X -q -t -A -d "$BD_CARGA" -c "SELECT count(*) FROM preguntas_examen"; }
+esperadas="$(ARCHIVO="$EXAMEN" psql -X -q -t -A -d "$BD_CARGA" <<'SQL'
+\set datos `cat -- "$ARCHIVO"`
+SELECT jsonb_array_length((:'datos'::jsonb) -> 'preguntas');
+SQL
+)"
+[ "$(contar)" = "$esperadas" ] || fallo "el test final cargado tiene $(contar) preguntas y el fichero, $esperadas"
+echo "ok   el test final se carga entero y cargarlo otra vez no duplica nada"
+sed '0,/"leccionId": "[^"]*"/s//"leccionId": "no-existe"/' "$EXAMEN" > "$CURSO_PRUEBA"
+if salida="$(./cargar_examen.sh "$BD_CARGA" "$CURSO_PRUEBA" 2>&1)"; then
+  fallo "cargó un test final con una lección que no es del curso"
+fi
+[[ "$salida" == *"no es de este curso"* ]] || fallo "no dice qué falla. Dice: $salida"
+[ "$(contar)" = "$esperadas" ] || fallo "un test final rechazado cambió las preguntas"
+echo "ok   rechaza un test final con una lección que no es del curso, y no cambia nada"
+ARCHIVO="$EXAMEN" psql -X -q -t -A -d "$BD_CARGA" > "$CURSO_PRUEBA" <<'SQL'
+\set datos `cat -- "$ARCHIVO"`
+SELECT jsonb_set(d, '{preguntas}', (SELECT jsonb_agg(p) FROM (SELECT p FROM jsonb_array_elements(d->'preguntas') p LIMIT 5) t))
+FROM (SELECT :'datos'::jsonb AS d) AS x;
+SQL
+if salida="$(./cargar_examen.sh "$BD_CARGA" "$CURSO_PRUEBA" 2>&1)"; then
+  fallo "cargó un test final con menos de 20 preguntas"
+fi
+[[ "$salida" == *"al menos 20"* ]] || fallo "no dice que faltan preguntas. Dice: $salida"
+echo "ok   rechaza un test final con menos de 20 preguntas"
+echo "Todas las pruebas de la carga del test final pasan."

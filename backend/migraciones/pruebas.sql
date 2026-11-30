@@ -32,15 +32,15 @@ BEGIN
   RAISE NOTICE 'ok   %', descripcion;
 END $$;
 
--- 1. Existen las 21 tablas del modelo.
+-- 1. Existen las 23 tablas del modelo.
 SELECT pg_temp.comprobar(
   (SELECT count(*) FROM information_schema.tables
    WHERE table_schema = 'public' AND table_name IN (
      'empresas', 'identidades', 'alumnos', 'cursos', 'videos', 'lecciones', 'conceptos',
      'lecciones_conceptos', 'preguntas', 'opciones_pregunta', 'palabras_clave', 'recursos',
      'matriculas', 'dominios', 'sesiones', 'sesiones_lecciones', 'eventos', 'mensajes_mentor',
-     'derivaciones', 'accesos', 'certificados')) = 21,
-  'existen las 21 tablas del modelo');
+     'derivaciones', 'accesos', 'certificados', 'intentos_examen', 'preguntas_examen')) = 23,
+  'existen las 23 tablas del modelo');
 
 -- Datos de ejemplo válidos: si alguno falla, el esquema rechaza datos correctos.
 INSERT INTO empresas (nombre) VALUES ('Empresa de prueba');
@@ -232,33 +232,33 @@ SELECT pg_temp.comprobar(
 INSERT INTO alumnos (alias) VALUES ('Garza3');
 INSERT INTO identidades (alumno_id, empresa_id, nombre, apellidos, email, hash_contrasena, fecha_nacimiento, privacidad_aceptada_en)
   SELECT id, 1, 'Luis', 'Martín', 'luis@ejemplo.com', 'h', '1999-03-02', now() FROM alumnos WHERE alias = 'Garza3';
-INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
   SELECT 'R480-7K3M-Q9XA-2BHD-W5TZ', id, 'python-desde-cero', 'Ana López', 'Python desde cero',
-         repeat('ab', 32), '2026-11-30 10:00:00+01'
+         repeat('ab', 32), '2026-11-30 10:00:00+01', '2026-11-29 18:00:00+01'
   FROM identidades WHERE alumno_id = 1;
 SELECT pg_temp.comprobar((SELECT count(*) = 1 FROM certificados), 'se guarda un certificado válido');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-7K3M-Q9XA-2BHD-W5TZ', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-7K3M-Q9XA-2BHD-W5TZ', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now(), now()
   FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23505',
   'dos certificados no pueden tener el mismo código');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', id, 'python-desde-cero', 'Ana', 'Python', repeat('cd', 32), now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', id, 'python-desde-cero', 'Ana', 'Python', repeat('cd', 32), now(), now()
   FROM identidades WHERE alumno_id = 1$$, '23505',
   'un alumno tiene un solo certificado por curso');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-1234-ILOU-0000-0000', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-1234-ILOU-0000-0000', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now(), now()
   FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
   'un código con formato no válido se rechaza');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', 'Otra', 'Python', 'firma-inventada', now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', 'Otra', 'Python', 'firma-inventada', now(), now()
   FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
   'una firma que no es un HMAC-SHA256 en hexadecimal se rechaza');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', '  ', 'Python', repeat('cd', 32), now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', '  ', 'Python', repeat('cd', 32), now(), now()
   FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
   'un certificado sin nombre se rechaza');
-SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
-  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'no-existe', 'Otra', 'Python', repeat('cd', 32), now()
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'no-existe', 'Otra', 'Python', repeat('cd', 32), now(), now()
   FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23503',
   'un certificado debe ser de un curso existente');
 SELECT pg_temp.debe_fallar($$UPDATE certificados SET nombre_completo = 'Otra persona'$$, 'P0001',
@@ -270,13 +270,71 @@ SELECT pg_temp.debe_fallar($$DELETE FROM cursos WHERE id = 'python-desde-cero'$$
 SELECT pg_temp.comprobar(
   (SELECT array_agg(column_name::text ORDER BY column_name) FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'certificados')
-  = ARRAY['codigo', 'creado_en', 'curso_id', 'curso_titulo', 'firma', 'id', 'identidad_id', 'nombre_completo'],
+  = ARRAY['codigo', 'completado_en', 'creado_en', 'curso_id', 'curso_titulo', 'firma', 'id', 'identidad_id',
+          'nombre_completo'],
   'el certificado no guarda el correo, la empresa ni la fecha de nacimiento');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now()
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23502',
+  'un certificado sin la fecha en que se completó el curso se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO certificados (codigo, identidad_id, curso_id, nombre_completo, curso_titulo, firma, creado_en, completado_en)
+  SELECT 'R480-AAAA-BBBB-CCCC-DDDD', i.id, 'python-desde-cero', 'Otra', 'Python', repeat('cd', 32), now(), now() + interval '1 day'
+  FROM identidades i JOIN alumnos a ON a.id = i.alumno_id WHERE a.alias = 'Garza3'$$, '23514',
+  'el curso no se puede completar después de emitir su certificado');
+SELECT pg_temp.debe_fallar($$UPDATE matriculas SET estado = 'completado' WHERE alumno_id = 1$$, '23514',
+  'una matrícula completada necesita la fecha en que se completó');
+UPDATE matriculas SET estado = 'completado', completado_en = '2026-11-29 18:00:00+01' WHERE alumno_id = 1;
+SELECT pg_temp.comprobar((SELECT completado_en = '2026-11-29 18:00:00+01' FROM matriculas WHERE alumno_id = 1),
+  'la matrícula guarda cuándo se completó el curso');
+
+-- 10. Intentos del test final (H11, migración 006).
+INSERT INTO intentos_examen (alumno_id, curso_id, preguntas) VALUES (1, 'python-desde-cero', ARRAY['f-1', 'f-2']);
+SELECT pg_temp.comprobar(
+  (SELECT aciertos IS NULL AND aprobado IS NULL AND respondido_en IS NULL FROM intentos_examen WHERE alumno_id = 1),
+  'un intento empieza sin responder');
+SELECT pg_temp.debe_fallar($$INSERT INTO intentos_examen (alumno_id, curso_id, preguntas)
+  VALUES (1, 'python-desde-cero', ARRAY[]::text[])$$, '23514',
+  'un intento sin preguntas se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO intentos_examen (alumno_id, curso_id, preguntas)
+  VALUES (99, 'python-desde-cero', ARRAY['f-1'])$$, '23503',
+  'un intento debe ser de un alumno existente');
+SELECT pg_temp.debe_fallar($$UPDATE intentos_examen SET aciertos = 3, aprobado = true, respondido_en = now()$$, '23514',
+  'no puede haber más aciertos que preguntas');
+SELECT pg_temp.debe_fallar($$UPDATE intentos_examen SET aciertos = 1$$, '23514',
+  'un intento respondido guarda a la vez los aciertos, si aprobó y cuándo');
+UPDATE intentos_examen SET aciertos = 1, aprobado = true, respondido_en = now();
+SELECT pg_temp.comprobar((SELECT aprobado FROM intentos_examen WHERE alumno_id = 1),
+  'un intento respondido guarda el resultado');
+
+-- 11. Preguntas del test final (H11, migración 006).
+INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, opciones, opcion_correcta)
+  VALUES ('final-1', 'python-desde-cero', 'variables', 'test', '¿Tipo de 2.5?', ARRAY['int', 'float'], 1);
+INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, verdadera)
+  VALUES ('final-2', 'python-desde-cero', 'variables', 'vf', '2.5 es un float.', true);
+SELECT pg_temp.comprobar((SELECT count(*) = 2 FROM preguntas_examen), 'se guardan preguntas de test y de verdadero o falso');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, opciones, opcion_correcta)
+  VALUES ('final-3', 'python-desde-cero', 'variables', 'test', 'Sin opciones', NULL, 0)$$, '23514',
+  'una pregunta de test sin opciones se rechaza');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, opciones, opcion_correcta)
+  VALUES ('final-3', 'python-desde-cero', 'variables', 'test', 'Fuera de rango', ARRAY['a', 'b'], 2)$$, '23514',
+  'la opción correcta tiene que ser una de las opciones');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado)
+  VALUES ('final-3', 'python-desde-cero', 'variables', 'vf', 'Sin respuesta')$$, '23514',
+  'una de verdadero o falso necesita su respuesta');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, opciones, verdadera)
+  VALUES ('final-3', 'python-desde-cero', 'variables', 'vf', 'Con opciones', ARRAY['a', 'b'], true)$$, '23514',
+  'una de verdadero o falso no lleva opciones');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, verdadera)
+  VALUES ('final-3', 'python-desde-cero', 'no-existe', 'vf', 'Lección inventada', true)$$, '23503',
+  'una pregunta del test final es de una lección que existe');
+SELECT pg_temp.debe_fallar($$INSERT INTO preguntas_examen (id, curso_id, leccion_id, tipo, enunciado, verdadera)
+  VALUES ('final-3', 'python-desde-cero', 'variables', 'vf', '  ', true)$$, '23514',
+  'una pregunta sin enunciado se rechaza');
 
 DELETE FROM alumnos WHERE id = 1;
 SELECT pg_temp.comprobar(
   (SELECT count(*) FROM identidades WHERE alumno_id = 1) + (SELECT count(*) FROM eventos WHERE alumno_id = 1)
   + (SELECT count(*) FROM mensajes_mentor WHERE alumno_id = 1) + (SELECT count(*) FROM sesiones WHERE alumno_id = 1)
   + (SELECT count(*) FROM derivaciones WHERE alumno_id = 1) + (SELECT count(*) FROM accesos WHERE alumno_id = 1)
-  + (SELECT count(*) FROM certificados) = 0,
+  + (SELECT count(*) FROM certificados) + (SELECT count(*) FROM intentos_examen WHERE alumno_id = 1) = 0,
   'eliminar un alumno borra todos sus datos');
